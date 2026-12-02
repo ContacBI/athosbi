@@ -356,8 +356,9 @@ export default function Apresentacoes() {
 
   const hasData = state.accounts.length > 0 || state.journal.length > 0;
   const company = state.companies.find((item) => item.id === state.activeCompanyId) || null;
+  // Só quem grava: numa tela só leitura (ver como uma pessoa) o e-mail da equipe segue nos responsáveis, e o que fosse criado se perderia.
   const canEdit = Boolean(
-    state.isAdmin || (company && (company.responsaveis || []).includes(state.userEmail)) || (state.activeGroupId && isResponsavelForGroup(state, state.activeGroupId))
+    state.isAdmin || (state.isColaborador && ((company && (company.responsaveis || []).includes(state.userEmail)) || (state.activeGroupId && isResponsavelForGroup(state, state.activeGroupId))))
   );
   // Cliente só vê as liberadas (ver apresentacoesVisiveis); a equipe, todas.
   const staff = Boolean(state.isAdmin || state.isColaborador);

@@ -19,7 +19,6 @@ import DeltaPill from "../components/DeltaPill.jsx";
 import ExplicaItem from "../components/ExplicaItem.jsx";
 import { GLOSSARIO, explicacaoDoAssunto } from "../lib/glossario.js";
 import ThemeToggle from "../components/ThemeToggle.jsx";
-import { VisaoClienteOlho } from "../components/VisaoClienteBotao.jsx";
 import AthosMark from "../components/AthosMark.jsx";
 import Avatar from "../components/Avatar.jsx";
 import WorkspaceLoading from "../components/WorkspaceLoading.jsx";
@@ -72,7 +71,6 @@ function Topo({ staff, onConfig, onHub }) {
             <Sparkles size={14} /> Novo hub
           </button>
         )}
-        <VisaoClienteOlho />
         <ThemeToggle />
         {staff && (
           <button type="button" onClick={onConfig} aria-label="Configurações" title="Configurações" className="flex h-10 w-10 items-center justify-center rounded-full text-white/55 transition-colors hover:bg-white/10 hover:text-white">

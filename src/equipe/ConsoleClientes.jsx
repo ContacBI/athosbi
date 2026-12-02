@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
-import { BarChart3, Building2, Eye, FolderDown, Network, Pencil, Plus, RefreshCw, Search, ShieldCheck, Trash2 } from "lucide-react";
+import { BarChart3, Building2, FolderDown, Network, Pencil, Plus, RefreshCw, Search, ShieldCheck, Trash2 } from "lucide-react";
 import { useAppState } from "../data/useStore.js";
 import { createCompany, deleteCompany, updateCompany } from "../lib/companies.js";
 import { createGroup, deleteGroup, updateGroup } from "../lib/groups.js";
@@ -76,7 +76,6 @@ function LinhaDaEmpresa({ company, grupos, nomes, podeEditar, admin, ocupado, ac
         </span>
       </button>
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
-        <BotaoIcone icone={Eye} titulo="Ver como o cliente vê (abre em outra aba)" onClick={acoes.verComoCliente} />
         <BotaoIcone icone={BarChart3} titulo="Abrir o B.I. com a edição ligada (abre em outra aba)" onClick={acoes.abrirBi} />
         {podeEditar && <BotaoIcone icone={Pencil} titulo="Editar o cadastro" onClick={acoes.editar} />}
         {podeEditar && <BotaoIcone icone={ShieldCheck} titulo="Acesso dos clientes: quem entra e o que vê" onClick={acoes.acesso} />}
@@ -103,7 +102,6 @@ function LinhaDoGrupo({ group, membros, podeEditar, admin, acoes }) {
         </span>
       </button>
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
-        <BotaoIcone icone={Eye} titulo="Ver como o cliente vê (abre em outra aba)" onClick={acoes.verComoCliente} />
         <BotaoIcone icone={BarChart3} titulo="Abrir o B.I. do grupo com a edição ligada (abre em outra aba)" onClick={acoes.abrirBi} />
         {podeEditar && (
           <BotaoIcone
@@ -211,7 +209,6 @@ export default function ConsoleClientes() {
             ocupado={Boolean(ocupado)}
             acoes={{
               ficha: () => navigate(`/equipe/clientes/empresa/${company.id}`),
-              verComoCliente: () => abrirRef.current(item, { comoCliente: true }),
               abrirBi: () => abrirRef.current(item, {}),
               editar: () => setModalEmpresa(company),
               acesso: () => setAcesso(item),
@@ -240,7 +237,6 @@ export default function ConsoleClientes() {
             admin={admin}
             acoes={{
               ficha: () => navigate(`/equipe/clientes/grupo/${group.id}`),
-              verComoCliente: () => abrirRef.current(item, { comoCliente: true }),
               abrirBi: () => abrirRef.current(item, {}),
               alinhar: () => alinharComConfirmacao(group),
               pararSincronia: () => pararComConfirmacao(group),

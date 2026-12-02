@@ -17,12 +17,11 @@ import { periodLabelPt } from "../lib/format.js";
 import { WIDGET_CATALOG } from "../lib/dashboardWidgets.js";
 import PeriodPicker from "./PeriodPicker.jsx";
 import FechamentoMenu from "./FechamentoMenu.jsx";
-import { ModoDaTela, VisaoClienteOlho } from "./VisaoClienteBotao.jsx";
+import { ModoDaTela } from "./VisaoClienteBotao.jsx";
 import { kAba, oculto } from "../lib/visibilidade.js";
 import { limiteDoCliente, ultimoDiaDoMes } from "../lib/fechamento.js";
 import ThemeToggle from "./ThemeToggle.jsx";
 import { biDentroDoHub, hubLigado } from "../lib/hub.js";
-import { usaModos } from "../lib/modoEquipe.js";
 import { equipeVeTudo } from "../lib/visibilidade.js";
 import { ferramentasDaTela } from "../lib/modulos.js";
 import { lembrarGrupoContexto } from "../lib/unidades.js";
@@ -638,7 +637,7 @@ export default function CompanyTopBar({ company, modulesOpen = false, onToggleMo
             </>
           )}
           {/* longe da lua (antes ficava colado nela e se clicava errado) */}
-          {!isRevisaNota && !isInterno && (usaModos(appState) ? <ModoDaTela className="shrink-0" /> : <VisaoClienteOlho className="shrink-0" />)}
+          {!isRevisaNota && !isInterno && <ModoDaTela className="shrink-0" />}
         </div>
 
         <div className={`${isRevisaNota ? "hidden" : "flex"} flex-wrap items-center justify-end gap-2`}>
