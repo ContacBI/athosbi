@@ -9,7 +9,7 @@ import { MODULOS_COMPLEMENTARES } from "./modulos.js";
 //     se usa nas apresentações;
 //   - console (/equipe): o back-office, onde se edita tudo (painéis, acessos,
 //     o que cada grupo vê, dados, cadastros).
-// O portal reaproveita a "visão do cliente" (lib/visaoCliente.js): isAdmin/
+// No portal a equipe fica como "visão do cliente" (visaoCliente): isAdmin/
 // isColaborador ficam falsos só na tela, realIsAdmin/realIsColaborador
 // guardam o de verdade. O modo fica na aba (sessionStorage), pra um F5
 // dentro do B.I. continuar onde estava.
@@ -32,13 +32,15 @@ export function modoGuardado() {
   }
 }
 
-// Qual modo cada endereço pede: o console e as telas de cadastro antigas
-// (que agora moram nele) são "console" — e a aba que o console abre pro
-// B.I. (/abrir), que carrega editando; o hub e o início são "portal"; o
-// resto (o B.I., a Reforma) segue o modo em que a pessoa já estava.
+// Qual modo cada endereço pede: o console, as telas de cadastro antigas
+// (que agora moram nele), a aba que o console abre (/abrir) e o B.I. são
+// "console" — no B.I. a equipe sempre edita (pedido do Izaias, 02/12/2026:
+// sem "visão do cliente"; no portal ele não gravava e o que se criava sumia);
+// o hub e o início são "portal"; o resto (a Reforma) segue o modo em que a
+// pessoa já estava. Só o "Ver como" uma pessoa fica no portal dentro do B.I.
 export function modoDaRota(pathname, guardado = "portal") {
   const caminho = String(pathname || "/");
-  if (/^\/(equipe|parametros|carteira|abrir)(\/|$)/.test(caminho)) return "console";
+  if (/^\/(equipe|parametros|carteira|abrir|empresa)(\/|$)/.test(caminho)) return "console";
   if (caminho === "/" || /^\/hub(\/|$)/.test(caminho)) return "portal";
   return guardado === "console" ? "console" : "portal";
 }

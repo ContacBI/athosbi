@@ -572,11 +572,8 @@ export default function ConsoleCliente() {
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
             <SeloDeStatus status={status} />
-            <button type="button" onClick={() => abrir(unidade, { destino: "/empresa" })} className="hub-botao hub-botao-fantasma hub-botao-p" title="Abrir o B.I. com a edição ligada">
+            <button type="button" onClick={() => abrir(unidade, { destino: "/empresa" })} className="hub-botao hub-botao-primario hub-botao-p" title="Abrir o B.I. com a edição ligada">
               <PencilLine size={14} /> Editar no B.I.
-            </button>
-            <button type="button" onClick={() => abrir(unidade, { comoCliente: true })} className="hub-botao hub-botao-primario hub-botao-p" title="Abrir exatamente como o cliente vê">
-              <Eye size={14} /> Ver como cliente
             </button>
           </div>
         </div>

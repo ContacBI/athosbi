@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import CompanyLayout from "./components/CompanyLayout.jsx";
 import SaveErrorBanner from "./components/SaveErrorBanner.jsx";
-import VisaoClienteBotao from "./components/VisaoClienteBotao.jsx";
 import ParametrosLayout from "./components/ParametrosLayout.jsx";
 import Landing from "./pages/Landing.jsx";
 import Login from "./pages/Login.jsx";
@@ -332,7 +331,6 @@ function AuthedApp() {
       <RegistroDeUso />
       <TemaDoHub />
       <SaveErrorBanner />
-      <VisaoClienteBotao />
       <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route index element={<InicioOuHub />} />

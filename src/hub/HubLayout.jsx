@@ -441,14 +441,16 @@ export default function HubLayout() {
     if (rotaEscondida) navigate("/hub", { replace: true });
   }, [rotaEscondida, navigate]);
 
-  // As páginas do hub são o portal: a equipe vê cada empresa/grupo como o
-  // cliente vê (lib/modoEquipe.js) — antes de pintar. No B.I. fica o modo em
-  // que se chegou (do console, editando).
+  // As páginas do hub são o portal; no B.I. a equipe sempre edita (lib/modoEquipe.js) — antes de pintar. A exceção é o "Ver como" uma pessoa,
+  // que continua só leitura dentro do B.I. até sair.
   useLayoutEffect(() => {
-    if (naBi) return;
+    if (naBi) {
+      if (!state.pessoaVista) entrarNoModo("console");
+      return;
+    }
     preferirPortalAtual(false);
     entrarNoModo("portal");
-  }, [naBi]);
+  }, [naBi, state.pessoaVista]);
 
   useEffect(() => {
     const aoRolar = () => setRolou(window.scrollY > 8);

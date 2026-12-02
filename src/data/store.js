@@ -42,7 +42,7 @@ export const state = {
   // cadastro ficam editáveis. Todo o resto de fato é aplicado pela RLS do
   // Supabase; esta flag é só pra UI não nem oferecer o que o banco recusaria.
   isAdmin: false,
-  // Valores reais de quem está logado (isAdmin/isColaborador mudam enquanto a "visão do cliente" está ligada — ver lib/visaoCliente.js).
+  // Valores reais de quem está logado (isAdmin/isColaborador mudam enquanto a "visão do cliente" está ligada — ver lib/modoEquipe.js).
   realIsAdmin: false,
   realIsColaborador: false,
   // Login de visualização (tabela `visualizadores`, ver supabase/visualizador.sql): enxerga a carteira toda como o cliente vê e não grava nada — o banco recusa a escrita. Também é colaborador (é assim que lê tudo).

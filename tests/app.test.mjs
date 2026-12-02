@@ -852,7 +852,7 @@ check(
 check("Login de visualização (tabela visualizadores) sempre tem o hub", hubLigado({ userEmail: "testebi@gmail.com", realIsVisualizador: true }) === true, null);
 const modoEquipe = await src("lib/modoEquipe.js");
 check(
-  "Equipe: o console e os cadastros pedem o modo de edição, o hub e o início o de ver como cliente, o B.I. segue o modo em que estava",
+  "Equipe: o console, os cadastros e o B.I. pedem o modo de edição; o hub e o início, o portal",
   modoEquipe.modoDaRota("/equipe") === "console" &&
     modoEquipe.modoDaRota("/equipe/clientes/grupo/g1") === "console" &&
     modoEquipe.modoDaRota("/parametros/acessos") === "console" &&
@@ -860,7 +860,7 @@ check(
     modoEquipe.modoDaRota("/") === "portal" &&
     modoEquipe.modoDaRota("/hub/reforma") === "portal" &&
     modoEquipe.modoDaRota("/empresa/painel/x", "console") === "console" &&
-    modoEquipe.modoDaRota("/empresa", "portal") === "portal" &&
+    modoEquipe.modoDaRota("/empresa", "portal") === "console" &&
     modoEquipe.modoDaRota("/equipes", "portal") === "portal" &&
     modoEquipe.modoDaRota("/abrir", "portal") === "console",
   null

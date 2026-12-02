@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
-import { ArrowRight, ArrowUpRight, Boxes, Building2, Clock, Eye, Search, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Boxes, Building2, Clock, Search, ShieldCheck, Sparkles } from "lucide-react";
 import { useAppState } from "../data/useStore.js";
 import { primeiroNome, saudacao } from "../lib/inicio.js";
 import { recentes } from "../lib/recentes.js";
@@ -193,9 +193,6 @@ export default function ConsoleVisaoGeral() {
                 </button>
                 <div className="ml-auto flex shrink-0 items-center gap-2">
                   <SeloDeStatus status={unidade.status} />
-                  <button type="button" onClick={() => abrir(unidade, { comoCliente: true })} title="Ver como o cliente vê" aria-label={`Ver ${unidade.nome} como o cliente vê`} className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--hub-borda)] text-[var(--hub-texto-2)] hover:border-[var(--hub-acento)] hover:text-[var(--hub-acento)]">
-                    <Eye size={15} />
-                  </button>
                   <button type="button" onClick={() => ficha(unidade)} title="Abrir a ficha" aria-label={`Abrir a ficha de ${unidade.nome}`} className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--hub-borda)] text-[var(--hub-texto-2)] hover:border-[var(--hub-acento)] hover:text-[var(--hub-acento)]">
                     <ArrowRight size={15} />
                   </button>
