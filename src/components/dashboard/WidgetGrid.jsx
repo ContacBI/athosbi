@@ -1029,9 +1029,14 @@ function TableWidgetCard({ definition, ctx, maxRows }) {
   // não a engrenagem global — um slide não muda sozinho porque alguém
   // mexeu na tela de Demonstrativos.
   const monthly = slide ? slide.tableColumns === "meses" : state.reportCompare;
-  const valueCol = slide ? "124px" : "92px";
   const columns = colunasDoCartao(tab, monthly, state);
   const valueFor = (row, column) => valorDoCartao(row, column, { tab, bpMonthlyMode: state.bpMonthlyMode, months: ctx.months });
+  // A coluna acompanha o maior número do cartão: com milhões ("-R$ 10.690.140,03") os 92px fixos colavam um mês no outro. Cada linha é uma grade
+  // própria, então a largura é uma só pra todas (~7,2px por caractere no texto de 13px em negrito); o cartão rola de lado se não couber.
+  const maiorTexto = visibleRows
+    .flatMap((row) => [row, ...(isDfc ? row.contas || [] : [])])
+    .reduce((maior, item) => columns.reduce((atual, column) => Math.max(atual, money(valueFor(item, column)).length), maior), 0);
+  const valueCol = slide ? "124px" : `${Math.max(92, Math.ceil(maiorTexto * 7.2))}px`;
   return (
     <div className="min-w-0">
       <div data-widget-title className="mb-3 flex items-center justify-between gap-2"><p className="text-[13px] font-medium text-ink-900">{definition.label}</p>{!slide && <ReportSettingsMenu tab={tab} />}</div>
