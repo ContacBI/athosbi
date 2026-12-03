@@ -146,7 +146,7 @@ export function buildTableWidgetExport(table) {
   const celulas = (row) =>
     Object.fromEntries(
       columns.map((column) => {
-        const valor = valorDoCartao(row, column, { tab, bpMonthlyMode: state.bpMonthlyMode, months });
+        const valor = valorDoCartao(row, column, { tab, bpMonthlyMode: state.bpMonthlyMode, months, granularity: state.cardGranularity });
         return [column, row.isPercentage ? percent(valor) : moneyOrDash(valor)];
       })
     );

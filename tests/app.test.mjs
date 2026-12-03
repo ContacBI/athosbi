@@ -520,6 +520,28 @@ check(
   arquivosDoGrupo.map((arquivo) => [arquivo.nome, ebitdaDoArquivo(arquivo)])
 );
 setCompanyState();
+// Cartão do painel por bimestre/trimestre: os blocos somam os meses e a margem é a do bloco inteiro, não a média dos meses.
+const { colunasDoCartao, valorDoCartao, columnLabel } = await src("lib/reportColumns.js");
+const { buildExecutiveDreRows } = await src("lib/executiveDre.js");
+const noveMeses = Array.from({ length: 9 }, (_, i) => `2026-0${i + 1}`);
+const porMes = (valor) => Object.fromEntries(noveMeses.map((mes, i) => [mes, valor(i)]));
+const executivaTeste = buildExecutiveDreRows([
+  { codigo_gerencial: "DRE.03", saldo: 0, monthValues: porMes((i) => (i === 0 ? 100 : 300)) },
+  { codigo_gerencial: "DRE.13", saldo: 0, monthValues: porMes((i) => (i === 0 ? 50 : 30)) },
+]);
+const colunasTri = colunasDoCartao("DRE", true, { showReportTotalDRE: true, cardGranularity: "quarter" });
+const opcoesTri = { tab: "DRE", months: noveMeses, granularity: "quarter" };
+const linhaExec = (codigo) => executivaTeste.find((linha) => linha.codigo_gerencial === codigo);
+check(
+  "Cartão por trimestre: soma os meses do bloco e recalcula a margem do bloco",
+  valorDoCartao(linhaExec("DEX.03"), "2026-Q1", opcoesTri) === 700 &&
+    valorDoCartao(linhaExec("DEX.10"), "2026-Q1", opcoesTri) === 110 &&
+    near(valorDoCartao(linhaExec("DEX.11"), "2026-Q1", opcoesTri), (110 / 700) * 100) &&
+    valorDoCartao(linhaExec("DEX.03"), "2026-Q3", opcoesTri) === 900 &&
+    columnLabel("2026-Q3") === "3T/26" &&
+    colunasDoCartao("DRE", true, { showReportTotalDRE: true }).every((coluna) => !/-[QB]\d$/.test(coluna)),
+  { colunasTri, margem: valorDoCartao(linhaExec("DEX.11"), "2026-Q1", opcoesTri) }
+);
 
 // ── Razão no formato compacto ──
 // A parte gravada no banco ficou ~6x menor; ler de volta tem que dar

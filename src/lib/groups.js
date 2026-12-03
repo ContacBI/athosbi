@@ -285,6 +285,7 @@ export async function selectGroup(id, { skipPersist = false } = {}) {
     periodEnd: group.periodEnd || "",
     hideNonOperatingResults: Boolean(group.hideNonOperatingResults),
     excludedNonOperatingCodes: group.excludedNonOperatingCodes || [],
+    cardGranularity: group.cardGranularity || "month",
     dashboardTabs: group.dashboardTabs || [],
     presentations: group.presentations || [],
     orcamentos: group.orcamentos || [],

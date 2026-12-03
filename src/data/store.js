@@ -139,6 +139,7 @@ export const state = {
   showReportTotalDRE: true,
   showReportTotalDFC: false,
   bpMonthlyMode: "accumulated",
+  cardGranularity: "month", // colunas dos cartões de demonstração do painel: "month", "bimester" ou "quarter"
   hideZeroNoMovement: true,
   hideNonOperatingResults: false,
   excludedNonOperatingCodes: [],

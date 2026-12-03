@@ -117,6 +117,8 @@ function applyExecutiveMargin(target, ebitda, netRevenue) {
   const months = new Set([...Object.keys(ebitda.monthValues || {}), ...Object.keys(netRevenue.monthValues || {})]);
   const ratio = (numerator, denominator) =>
     Math.abs(Number(denominator || 0)) < 0.005 ? 0 : (Number(numerator || 0) / Number(denominator || 0)) * 100;
+  // Numerador e base mês a mês, pra recalcular a margem de um bimestre/trimestre (ver valorDoCartao).
+  target.razao = { parte: ebitda.monthValues, base: netRevenue.monthValues };
   target.saldo = ratio(ebitda.saldo, netRevenue.saldo);
   target.saldo_anterior_balancete = ratio(ebitda.saldo_anterior_balancete, netRevenue.saldo_anterior_balancete);
   target.movimento_periodo = ratio(ebitda.movimento_periodo, netRevenue.movimento_periodo);
