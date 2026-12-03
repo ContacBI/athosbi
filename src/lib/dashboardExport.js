@@ -102,6 +102,20 @@ export function buildSummaryExportRows(widgets, ctx) {
   return rows;
 }
 
+// O Excel de uma aba do Painel, uma planilha por assunto: cada cartão de demonstração sai com as mesmas linhas e colunas da tela (os meses lado a
+// lado) — antes virava uma coluna "Valor" só —; os demais cartões (números, listas) vão juntos numa planilha "Resumo". Lista vazia = só gráficos.
+export function buildPainelSheets(widgets, ctx, meta) {
+  const definicoes = widgets.map((entry) => ({ entry, definition: WIDGET_CATALOG.find((item) => item.id === entry.id) }));
+  const resumo = buildSummaryExportRows(definicoes.filter(({ definition }) => definition?.type !== "table").map(({ entry }) => entry), ctx);
+  const tabelas = definicoes
+    .filter(({ definition }) => definition?.type === "table")
+    .map(({ definition }) => buildTableWidgetExport(definition.table))
+    .filter((built) => built && built.rows.length)
+    .map((built) => ({ ...built, sheetName: built.reportName }));
+  if (!resumo.length) return tabelas;
+  return [{ ...meta, sheetName: "Resumo", columns: [{ key: "valor", label: "Valor" }], rows: resumo }, ...tabelas];
+}
+
 const ehSintetico = (row) => row.kind === "synthetic" && row.hasValue && Number(row.nivel || 0) >= 1 && Number(row.nivel || 0) <= 2;
 
 export function abaDaTabela(table) {
