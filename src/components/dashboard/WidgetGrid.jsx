@@ -1050,7 +1050,7 @@ function TableWidgetCard({ definition, ctx, maxRows }) {
           const drillable = canDrill && row.natureza !== "heading";
           const onRowClick = children.length ? () => toggleRow(row.codigo_gerencial) : drillable ? () => openDrill({ label: row.categoria_gerencial, formula: lineFormula(row) }) : undefined;
           return (
-            <div key={row.codigo_gerencial}>
+            <div key={row.codigo_gerencial} data-linha-impressao="">
               <div
                 role={onRowClick ? "button" : undefined}
                 tabIndex={onRowClick ? 0 : undefined}
@@ -1378,13 +1378,15 @@ export function PrintableWidgetGrid({ widgets, ctx, spacing = DEFAULT_SPACING })
   return (
     // data-theme="light": é "papel" pro PDF — sempre com as cores do tema
     // claro, mesmo com o escuro ligado na tela (ver index.css).
-    <div data-theme="light" style={{ width: 1100, background: "#ffffff", padding: 16, display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: marginPx }}>
+    <div data-theme="light" data-grade-impressao="" style={{ width: 1100, background: "#ffffff", padding: 16, display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: marginPx }}>
       {widgets.map((entry) => {
         const definition = catalogById.get(entry.id);
         if (!definition) return null;
         const { h } = layoutFor(entry, definition);
         const heightPx = h * ROW_HEIGHT + (h - 1) * marginPx;
-        const isRowBased = definition.type === "table" || definition.type === "list";
+        // Lista é cortada pela altura do cartão ("+N linhas"); demonstração (tabela) sai INTEIRA e o cartão acompanha — cortar linha de DRE/Balanço perde informação.
+        const isTable = definition.type === "table";
+        const isList = definition.type === "list";
         return (
           <div
             key={entry.id}
@@ -1394,13 +1396,14 @@ export function PrintableWidgetGrid({ widgets, ctx, spacing = DEFAULT_SPACING })
             // regardless of which theme is active on screen.
             className="rounded-xl bg-white p-4 ring-1 ring-line"
             style={{
-              height: heightPx,
-              overflow: isRowBased ? "visible" : "hidden",
+              height: isTable ? "auto" : heightPx,
+              alignSelf: "start",
+              overflow: isTable || isList ? "visible" : "hidden",
               // Tabela na largura toda: com os meses lado a lado, em 2/3 da folha as últimas colunas ficavam cortadas.
               gridColumn: definition.type === "table" ? "span 3" : definition.type === "chart" ? "span 2" : "span 1",
             }}
           >
-            <WidgetBody definition={definition} ctx={ctx} maxRows={isRowBased ? printRowCap(heightPx) : undefined} />
+            <WidgetBody definition={definition} ctx={ctx} maxRows={isList ? printRowCap(heightPx) : undefined} />
           </div>
         );
       })}

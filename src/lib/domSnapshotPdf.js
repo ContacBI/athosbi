@@ -11,27 +11,27 @@ function settle() {
   return new Promise((resolve) => setTimeout(resolve, 60));
 }
 
-// Onde dá pra cortar a página sem partir um cartão no meio: as faixas
-// verticais (em px da captura) ocupadas pelos cartões do painel.
+// A grade do PrintableWidgetGrid, que pode vir embrulhada (o printRef do PainelTab a envolve). Achada pela marca: descer "enquanto só há um filho"
+// passava direto por ela numa aba de um bloco só e ia parar dentro do cartão.
+const gradeDe = (element) => element.querySelector("[data-grade-impressao]") || element;
+
+// Onde dá pra cortar a página sem partir nada no meio: as faixas verticais (em px da captura) ocupadas pelos cartões do painel e pelas linhas das
+// tabelas (pra um cartão maior que a página quebrar entre duas linhas).
 function faixasDosCartoes(element, escala) {
   const topo = element.getBoundingClientRect().top;
-  // Os cartões são os filhos da grade — que pode vir embrulhada (o printRef do PainelTab envolve o PrintableWidgetGrid).
-  let grade = element;
-  while (grade.children.length === 1) grade = grade.children[0];
-  return [...grade.children].map((filho) => {
+  return [...gradeDe(element).children, ...element.querySelectorAll("[data-linha-impressao]")].map((filho) => {
     const caixa = filho.getBoundingClientRect();
     return [(caixa.top - topo) * escala, (caixa.bottom - topo) * escala];
   });
 }
 
-// O ponto de corte mais baixo até `limite` que não cai dentro de um cartão
-// (se o cartão sozinho for maior que a página, corta nele mesmo).
+// O ponto de corte mais baixo até `limite` que não cai dentro de uma faixa. Faixa mais alta que a página (a tabela inteira) não conta: ela quebra
+// entre as linhas, sem deixar uma folha em branco antes.
 function pontoDeCorte(inicio, limite, faixas) {
   let corte = limite;
   for (let volta = 0; volta < faixas.length; volta += 1) {
-    const cortado = faixas.find(([de, ate]) => de < corte - 1 && ate > corte + 1);
+    const cortado = faixas.find(([de, ate]) => ate - de <= limite - inicio && de > inicio + 1 && de < corte - 1 && ate > corte + 1);
     if (!cortado) return corte;
-    if (cortado[0] <= inicio + 1) return limite;
     corte = cortado[0];
   }
   return corte;
@@ -49,8 +49,7 @@ function pontoDeCorte(inicio, limite, faixas) {
 const rolaDeLado = (el) => /auto|scroll/.test(getComputedStyle(el).overflowX);
 
 async function alargarAteCaber(element) {
-  let grade = element;
-  while (grade.children.length === 1) grade = grade.children[0];
+  const grade = gradeDe(element);
   const antes = [element.style.width, grade.style.width];
   // Algumas voltas: as colunas de valor crescem junto quando o cartão alarga.
   for (let volta = 0; volta < 4; volta += 1) {
@@ -67,8 +66,12 @@ async function alargarAteCaber(element) {
   };
 }
 
-// Na cópia que vira foto, nada de barra de rolagem.
+// Na cópia que vira foto, nada de barra de rolagem nem de botão de configuração.
 function semBarras(documento, copia) {
+  copia.querySelectorAll("[data-nao-imprimir]").forEach((el) => {
+    // display, e não visibility: a cópia traz o estilo calculado em cada filho.
+    el.style.display = "none";
+  });
   [copia, ...copia.querySelectorAll("*")].forEach((el) => {
     const estilo = documento.defaultView.getComputedStyle(el);
     if (/auto|scroll/.test(estilo.overflowX) || /auto|scroll/.test(estilo.overflowY)) el.style.overflow = "hidden";

@@ -43,7 +43,7 @@ export default function ReportSettingsMenu({ tab }) {
   }
 
   return (
-    <div className="relative">
+    <div className="relative" data-nao-imprimir="">
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
