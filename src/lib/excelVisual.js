@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import JSZip from "jszip";
 import { COR, argb, baixarBlob, carimbo, lerValor, nomeDaAba, semMoeda } from "./exportVisual.js";
 
 // O desenho comum das planilhas do portal (ver exportVisual.js): um .xlsx
@@ -44,8 +45,20 @@ export function novaPasta() {
   return workbook;
 }
 
+// O ExcelJS grava <pageSetUpPr> antes de <outlinePr> dentro de <sheetPr>; o Excel exige a ordem contrária e, numa aba com agrupamento e ajuste de
+// página (todos os nossos demonstrativos), dizia "Encontramos um problema em um conteúdo" e abria em branco. Aqui a ordem é desfeita no arquivo pronto.
+export async function gerarXlsx(workbook) {
+  const zip = await JSZip.loadAsync(await workbook.xlsx.writeBuffer());
+  for (const arquivo of zip.file(/^xl\/worksheets\/sheet\d+\.xml$/)) {
+    const xml = await arquivo.async("string");
+    const certo = xml.replace(/(<pageSetUpPr\b[^>]*\/>)(<outlinePr\b[^>]*\/>)/, "$2$1");
+    if (certo !== xml) zip.file(arquivo.name, certo);
+  }
+  return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+}
+
 export async function baixarPasta(workbook, nome) {
-  const buffer = await workbook.xlsx.writeBuffer();
+  const buffer = await gerarXlsx(workbook);
   baixarBlob(new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), nome);
 }
 

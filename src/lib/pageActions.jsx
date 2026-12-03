@@ -62,6 +62,8 @@ export function useDownloadHandlers(handlers) {
       // função lida através do ref sempre pega o valor mais recente na
       // hora da chamada, igual pdf/excel já faziam.
       reportKind: () => handlersRef.current?.reportKind,
+      // As planilhas da tela montadas do estado atual — o Excel do grupo chama uma vez por empresa (ver arquivosExcelDoGrupo).
+      planilhas: handlersRef.current?.planilhas ? () => handlersRef.current.planilhas() : undefined,
     };
     setDownloadHandlers(proxy);
     return () => setDownloadHandlers((current) => (current === proxy ? null : current));

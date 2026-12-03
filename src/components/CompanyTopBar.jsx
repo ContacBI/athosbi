@@ -8,11 +8,11 @@ import { groupCompanies, activeWorkspaceName } from "../lib/groups.js";
 import { isResponsavelForGroup } from "../lib/colaboradores.js";
 import { usePageActions } from "../lib/pageActions.jsx";
 import { sharedDashboardContext } from "../lib/dashboardData.js";
-import { buildSummaryExportRows, buildTableWidgetExport } from "../lib/dashboardExport.js";
+import { buildPainelSheets, buildSummaryExportRows, buildTableWidgetExport } from "../lib/dashboardExport.js";
 import { buildFullReportExport, slug } from "../lib/demonstrativoExport.js";
 import { buildFullDfcExport } from "../lib/dfcExport.js";
-import { buildPerCompanyReports } from "../lib/groupExport.js";
-import { exportDemonstrativoPdf, exportDemonstrativoExcel, exportMultiSheetExcel, downloadZip, loadReportPdf } from "../lib/exportLoaders.js";
+import { arquivosExcelDoGrupo, buildPerCompanyReports } from "../lib/groupExport.js";
+import { exportDemonstrativoPdf, exportDemonstrativoExcel, exportMultiSheetExcel, blobDePlanilhas, downloadZip, loadReportPdf } from "../lib/exportLoaders.js";
 import { periodLabelPt } from "../lib/format.js";
 import { WIDGET_CATALOG } from "../lib/dashboardWidgets.js";
 import PeriodPicker from "./PeriodPicker.jsx";
@@ -158,11 +158,15 @@ function ReportBuilderModal({ onClose }) {
             fileLabel: slug(`resumo_${tab.name}_${workspaceName}`),
           };
           const columns = [{ key: "valor", label: "Valor" }];
-          const rows = buildSummaryExportRows(summaryItems.map((item) => ({ id: item.entryId })), ctx);
+          const escolhidos = summaryItems.map((item) => ({ id: item.entryId }));
           // Aba só de gráficos: não tem como virar tabela — não sai um arquivo vazio.
-          if (!rows.length) return;
-          if (format === "pdf") exportDemonstrativoPdf({ ...meta, columns, rows });
-          else exportDemonstrativoExcel({ ...meta, columns, rows });
+          if (format === "pdf") {
+            const rows = buildSummaryExportRows(escolhidos, ctx);
+            if (rows.length) exportDemonstrativoPdf({ ...meta, columns, rows });
+          } else {
+            const planilhas = buildPainelSheets(escolhidos, ctx, meta);
+            if (planilhas.length) exportMultiSheetExcel(planilhas, meta.fileLabel);
+          }
         }
       });
     } finally {
@@ -264,18 +268,14 @@ async function downloadConsolidatedAndIndividualPdf(group, reportKind) {
   await downloadZip(files, `${slug(`${entries[0].data.reportName}_${group.name}`)}.zip`);
 }
 
-async function downloadConsolidatedAndIndividualExcel(group, reportKind) {
-  const entries = buildConsolidatedAndIndividual(group, reportKind);
-  if (!entries) return;
-  const sheets = entries.map(({ company, data }) => ({
-    sheetName: company ? company.name : "Consolidado",
-    companyName: data.companyName,
-    reportName: data.reportName,
-    metaLine: data.metaLine,
-    columns: data.columns,
-    rows: data.rows,
-  }));
-  await exportMultiSheetExcel(sheets, slug(`${entries[0].data.reportName}_${group.name}`));
+// O Excel num grupo sai sempre com o consolidado e um arquivo por empresa, juntos num .zip (pedido do Izaias, 03/12/2026).
+async function downloadExcelDoGrupo(group, planilhasDaTela) {
+  const arquivos = arquivosExcelDoGrupo(group, planilhasDaTela);
+  if (!arquivos.length) return false;
+  const files = [];
+  for (const { nome, planilhas } of arquivos) files.push({ name: `${nome}.xlsx`, blob: await blobDePlanilhas(planilhas) });
+  await downloadZip(files, `${slug(`${arquivos[0].planilhas[0].reportName}_${group.name}`)}.zip`);
+  return true;
 }
 
 // Two ways to leave with a report: "Relatório atual" fires the current
@@ -284,12 +284,10 @@ async function downloadConsolidatedAndIndividualExcel(group, reportKind) {
 // builder covering every tab at once. Disappears entirely once there's no
 // data to report on.
 //
-// Em modo grupo, um flag "Consolidado + Individual" troca esse
-// comportamento padrão: além do consolidado, baixa também o relatório de
-// cada empresa-membro separada — em PDF, tudo zipado junto; em Excel, um
-// arquivo só com uma aba por empresa (+ consolidado). Só disponível quando
-// a tela atual registrou um reportKind (DFC ou Demonstrativos — não o
-// Resumo com widgets, que não tem um "relatório completo" equivalente).
+// Em modo grupo o Excel sai sempre com o consolidado e um arquivo por
+// empresa-membro (.zip). No PDF isso é o flag "Consolidado + Individual",
+// disponível quando a tela atual registrou um reportKind (DFC, Demonstrativos
+// ou aba de um cartão só — não o Resumo com vários).
 function ReportsMenu() {
   const appState = useAppState();
   const navigate = useNavigate();
@@ -313,11 +311,15 @@ function ReportsMenu() {
   async function handleCurrent(format) {
     setOpen(false);
     const reportKind = handlers?.reportKind?.();
-    if (group && reportKind && consolidatedIndividual) {
+    const planilhasDaTela = handlers?.planilhas || (reportKind ? () => [buildReportForKind(reportKind)].filter(Boolean) : null);
+    if (group && ((format === "excel" && planilhasDaTela) || (format === "pdf" && reportKind && consolidatedIndividual))) {
       setBusy(true);
       try {
         if (format === "pdf") await downloadConsolidatedAndIndividualPdf(group, reportKind);
-        else await downloadConsolidatedAndIndividualExcel(group, reportKind);
+        else if (!(await downloadExcelDoGrupo(group, planilhasDaTela))) handlers?.excel?.();
+      } catch (error) {
+        console.error("Falha ao gerar os arquivos do grupo:", error);
+        window.alert("Não consegui gerar os arquivos do grupo. Atualize a página e tente de novo.");
       } finally {
         setBusy(false);
       }
@@ -354,7 +356,7 @@ function ReportsMenu() {
                   />
                   <span>
                     <span className="block text-[12.5px] font-medium text-ink-800">Consolidado + Individual</span>
-                    <span className="block text-[11px] text-ink-400">Baixa também cada empresa do grupo separada — PDF vira .zip, Excel vira abas</span>
+                    <span className="block text-[11px] text-ink-400">No PDF, baixa também cada empresa separada (.zip). O Excel do grupo já vem assim</span>
                   </span>
                 </label>
               )}

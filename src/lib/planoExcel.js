@@ -144,7 +144,8 @@ async function buildPlanoWorkbook(rows, sheetName) {
 }
 
 async function downloadWorkbook(workbook, filename) {
-  const buffer = await workbook.xlsx.writeBuffer();
+  const { gerarXlsx } = await import("./excelVisual.js");
+  const buffer = await gerarXlsx(workbook);
   const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");

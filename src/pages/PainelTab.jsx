@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, Navigate } from "react-router-dom";
 import { LayoutDashboard, LayoutGrid, Sparkles } from "lucide-react";
 import { useAppState, setData, state } from "../data/useStore.js";
-import { takeDashboardContext } from "../lib/dashboardData.js";
+import { buildDashboardContext, takeDashboardContext } from "../lib/dashboardData.js";
 import { WIDGET_CATALOG } from "../lib/dashboardWidgets.js";
-import { buildSummaryExportRows } from "../lib/dashboardExport.js";
-import { exportDemonstrativoExcel, exportDomSnapshotPdf } from "../lib/exportLoaders.js";
+import { buildPainelSheets } from "../lib/dashboardExport.js";
+import { exportMultiSheetExcel, exportDomSnapshotPdf } from "../lib/exportLoaders.js";
 import { slug } from "../lib/demonstrativoExport.js";
 import { periodLabelPt } from "../lib/format.js";
 import { useDownloadHandlers } from "../lib/pageActions.jsx";
@@ -36,19 +36,22 @@ function SummaryDownloadRegistrar({ widgets, ctx, tabName, printRef }) {
       metaLine: periodLabelPt(state.periodStart, state.periodEnd),
       fileLabel: slug(`resumo_${tabName}_${workspaceName}`),
     };
-    const columns = [{ key: "valor", label: "Valor" }];
     // Aba que é só um cartão de demonstração (ex.: "EBITDA"): no grupo, o
     // "Consolidado + Individual" baixa essa demonstração de cada empresa.
     const unico = widgets.length === 1 ? WIDGET_CATALOG.find((definition) => definition.id === widgets[0].id) : null;
     return {
+      planilhas: () => buildPainelSheets(widgets, buildDashboardContext(), meta),
       pdf: () => exportDomSnapshotPdf({ ...meta, element: printRef.current }),
       excel: () => {
-        const rows = buildSummaryExportRows(widgets, ctx);
-        if (!rows.length) {
+        const planilhas = buildPainelSheets(widgets, ctx, meta);
+        if (!planilhas.length) {
           window.alert("Essa aba só tem gráficos, que não viram planilha — baixe em PDF para levar os gráficos.");
           return;
         }
-        exportDemonstrativoExcel({ ...meta, columns, rows });
+        exportMultiSheetExcel(planilhas, meta.fileLabel).catch((error) => {
+          console.error("Falha ao gerar o Excel:", error);
+          window.alert("Não consegui gerar o Excel. Atualize a página e tente de novo.");
+        });
       },
       reportKind: unico?.type === "table" ? { type: "tabela", table: unico.table } : undefined,
     };

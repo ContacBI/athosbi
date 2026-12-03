@@ -29,6 +29,21 @@ function withCompanyScope(company, builder) {
   }
 }
 
+// O Excel de um grupo: um arquivo do consolidado (o que está na tela) e um por empresa-membro, com as mesmas planilhas. `planilhasDaTela()` monta a
+// lista de planilhas do estado atual — é chamada uma vez no grupo e uma vez "escopada" em cada empresa. Lista vazia = nada que vire planilha.
+export function arquivosExcelDoGrupo(group, planilhasDaTela) {
+  const consolidado = planilhasDaTela();
+  if (!consolidado.length) return [];
+  const relatorio = consolidado[0].reportName;
+  return [
+    { nome: slug(`${relatorio}_consolidado_${group.name}`), planilhas: consolidado },
+    ...groupCompanies(group).map((company) => ({
+      nome: slug(`${relatorio}_${company.name}`),
+      planilhas: withCompanyScope(company, planilhasDaTela).map((planilha) => ({ ...planilha, companyName: company.name })),
+    })),
+  ];
+}
+
 // Constrói um relatório por empresa-membro do grupo, chamando `builder()`
 // (uma das funções puras buildFullDfcExport/buildFullReportExport) uma vez
 // por empresa com o estado global "escopado" pra ela. companyName/fileLabel

@@ -442,6 +442,7 @@ check("…e o grupo também: ativo do grupo = A + B", near(ativoGrupo, expected.
 // Aba do Painel com só o cartão "EBITDA": o "Consolidado + Individual" do
 // grupo baixa o EBITDA consolidado e o de cada empresa.
 const { buildTableWidgetExport } = await src("lib/dashboardExport.js");
+const WIDGET_CATALOG_EXECUTIVA = (await src("lib/dashboardWidgets.js")).WIDGET_CATALOG.find((d) => d.type === "table" && d.table === "executiva").id;
 const { buildPerCompanyReports } = await src("lib/groupExport.js");
 const { moneyOrDash } = await src("lib/format.js");
 const ebitdaDe = (relatorio) => relatorio?.rows.find((linha) => linha.codigo === "DEX.10")?.cells;
@@ -472,6 +473,51 @@ check(
     state.journal.length === razaoDoGrupo &&
     ebitdaMensal.columns.some((coluna) => /^\d{4}-\d{2}$/.test(coluna.key)),
   { consolidado: ebitdaDe(ebitdaConsolidado), empresa: moneyOrDash(ebitdaEmpresa), porEmpresa: ebitdaPorEmpresa.map(({ data }) => ebitdaDe(data)?.saldo), colunas: ebitdaMensal.columns.map((coluna) => coluna.key) }
+);
+// "Relatório atual (Excel)" da aba EBITDA: sai a demonstração com os meses (não uma coluna "Valor" só) e o arquivo abre no Excel — o <outlinePr>
+// tem de vir antes do <pageSetUpPr>, senão ele diz que há um problema no conteúdo e abre em branco.
+const { buildPainelSheets } = await src("lib/dashboardExport.js");
+const { abaDeRelatorio, gerarXlsx, novaPasta } = await src("lib/excelVisual.js");
+const { default: JSZipTeste } = await import("jszip");
+setCompanyState();
+state.reportCompare = true;
+const planilhasDaAba = buildPainelSheets([{ id: WIDGET_CATALOG_EXECUTIVA }], buildDashboardContext(), { companyName: "Empresa A", reportName: "Painel · Ebitda" });
+const pastaTeste = novaPasta();
+await abaDeRelatorio(pastaTeste, { nomeDaAba: "EBITDA", titulo: "EBITDA", empresa: "Empresa A", colunas: planilhasDaAba[0]?.columns || [], linhas: planilhasDaAba[0]?.rows || [] });
+const folhaXml = await (await JSZipTeste.loadAsync(await gerarXlsx(pastaTeste))).file("xl/worksheets/sheet1.xml").async("string");
+check(
+  "Excel da aba EBITDA do Painel: uma planilha com os meses do cartão, num arquivo que o Excel abre",
+  planilhasDaAba.length === 1 &&
+    planilhasDaAba[0].sheetName === "EBITDA" &&
+    planilhasDaAba[0].columns.some((coluna) => /^\d{4}-\d{2}$/.test(coluna.key)) &&
+    folhaXml.includes("<outlinePr") &&
+    folhaXml.indexOf("<outlinePr") < folhaXml.indexOf("<pageSetUpPr"),
+  { planilhas: planilhasDaAba.map((p) => [p.sheetName, p.columns.map((c) => c.key)]), sheetPr: folhaXml.match(/<sheetPr>.*?<\/sheetPr>/)?.[0] }
+);
+setCompanyState();
+// O Excel do grupo: um arquivo do consolidado e um por empresa, cada um com os números dela.
+const { arquivosExcelDoGrupo } = await src("lib/groupExport.js");
+Object.assign(state, {
+  companies: [{ ...company, journal }, { ...empresaB, journal }],
+  groups: gruposTeste,
+  activeGroupId: "grp_teste",
+  activeCompanyId: "",
+  accounts: [...mA.accounts, ...mB.accounts],
+  mappings: [...mA.mappings, ...mB.mappings],
+  journal: [...mA.journal, ...mB.journal],
+  reportCompare: false,
+});
+const arquivosDoGrupo = arquivosExcelDoGrupo(gruposTeste[0], () => buildPainelSheets([{ id: WIDGET_CATALOG_EXECUTIVA }], buildDashboardContext(), { reportName: "Painel · Ebitda" }));
+const ebitdaDoArquivo = (arquivo) => ebitdaDe(arquivo?.planilhas[0])?.saldo;
+check(
+  "Excel do grupo: consolidado + um arquivo por empresa, e o estado do grupo volta como estava",
+  arquivosDoGrupo.length === 3 &&
+    new Set(arquivosDoGrupo.map((arquivo) => arquivo.nome)).size === 3 &&
+    ebitdaDoArquivo(arquivosDoGrupo[0]) === moneyOrDash(2 * ebitdaEmpresa) &&
+    arquivosDoGrupo.slice(1).every((arquivo) => ebitdaDoArquivo(arquivo) === moneyOrDash(ebitdaEmpresa)) &&
+    arquivosDoGrupo[2].planilhas[0].companyName === "Empresa B" &&
+    state.journal.length === razaoDoGrupo,
+  arquivosDoGrupo.map((arquivo) => [arquivo.nome, ebitdaDoArquivo(arquivo)])
 );
 setCompanyState();
 

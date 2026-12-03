@@ -17,6 +17,7 @@ export const loadReportPdf = () => import("./reportPdf.js");
 export const exportDemonstrativoPdf = lazy(loadReportPdf, "exportDemonstrativoPdf");
 export const exportDemonstrativoExcel = lazy(() => import("./reportExcel.js"), "exportDemonstrativoExcel");
 export const exportMultiSheetExcel = lazy(() => import("./reportExcel.js"), "exportMultiSheetExcel");
+export const blobDePlanilhas = lazy(() => import("./reportExcel.js"), "blobDePlanilhas");
 export const downloadZip = lazy(() => import("./zipExport.js"), "downloadZip");
 export const exportDomSnapshotPdf = lazy(() => import("./domSnapshotPdf.js"), "exportDomSnapshotPdf");
 export const exportLedgerPdf = lazy(() => import("./ledgerPdf.js"), "exportLedgerPdf");
