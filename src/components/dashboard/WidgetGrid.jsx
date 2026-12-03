@@ -36,6 +36,7 @@ import { budgetFor } from "../../lib/budget.js";
 import { buildCashBridge, bridgeSentence } from "../../lib/cashBridge.js";
 import { prazosSeries } from "../../lib/prazos.js";
 import { CashBridgeChart } from "../CashBridgeView.jsx";
+import SeletorDeAgrupamento from "../SeletorDeAgrupamento.jsx";
 import ReportSettingsMenu from "../ReportSettingsMenu.jsx";
 import { lineFormula } from "../../lib/drill.js";
 import DrillModal from "./DrillModal.jsx";
@@ -1029,8 +1030,10 @@ function TableWidgetCard({ definition, ctx, maxRows }) {
   // não a engrenagem global — um slide não muda sozinho porque alguém
   // mexeu na tela de Demonstrativos.
   const monthly = slide ? slide.tableColumns === "meses" : state.reportCompare;
-  const columns = colunasDoCartao(tab, monthly, state);
-  const valueFor = (row, column) => valorDoCartao(row, column, { tab, bpMonthlyMode: state.bpMonthlyMode, months: ctx.months });
+  // O slide é sempre mês a mês; o agrupamento em bimestre/trimestre é do cartão do painel.
+  const granularity = slide ? "month" : state.cardGranularity || "month";
+  const columns = colunasDoCartao(tab, monthly, { ...state, cardGranularity: granularity });
+  const valueFor = (row, column) => valorDoCartao(row, column, { tab, bpMonthlyMode: state.bpMonthlyMode, months: ctx.months, granularity });
   // A coluna acompanha o maior número do cartão: com milhões ("-R$ 10.690.140,03") os 92px fixos colavam um mês no outro. Cada linha é uma grade
   // própria, então a largura é uma só pra todas (~7,2px por caractere no texto de 13px em negrito); o cartão rola de lado se não couber.
   const maiorTexto = visibleRows
@@ -1039,7 +1042,7 @@ function TableWidgetCard({ definition, ctx, maxRows }) {
   const valueCol = slide ? "124px" : `${Math.max(92, Math.ceil(maiorTexto * 7.2))}px`;
   return (
     <div className="min-w-0">
-      <div data-widget-title className="mb-3 flex items-center justify-between gap-2"><p className="text-[13px] font-medium text-ink-900">{definition.label}</p>{!slide && <ReportSettingsMenu tab={tab} />}</div>
+      <div data-widget-title className="mb-3 flex items-center justify-between gap-2"><p className="text-[13px] font-medium text-ink-900">{definition.label}</p>{!slide && <div className="flex items-center gap-2">{monthly && <SeletorDeAgrupamento />}<ReportSettingsMenu tab={tab} /></div>}</div>
       <div className={slide ? "overflow-hidden" : "overflow-x-auto"}><div className={slide && !monthly ? "" : "min-w-max"}>
         {monthly && <div className="mb-1 grid gap-3 text-[10px] text-ink-400" style={{ gridTemplateColumns: `minmax(180px, 1fr) ${columns.map(() => valueCol).join(" ")}` }}><span>Conta</span>{columns.map((column) => <span key={column} className="text-right">{columnLabel(column)}</span>)}</div>}
       <div className="flex flex-col gap-1.5">

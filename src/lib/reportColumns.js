@@ -43,7 +43,8 @@ export function reportColumns({ tab, reportCompare, showPreviousBalance, showRep
 
 // Cartão de demonstração do Painel (EBITDA, DRE resumida, Balanço, DFC) e o
 // relatório que sai dele (dashboardExport.js): só os meses mais o "Saldo
-// total" da engrenagem — nunca "Saldo anterior" —, ou uma coluna só.
+// total" da engrenagem — nunca "Saldo anterior" —, ou uma coluna só. Os meses
+// podem vir agrupados em bimestres ou trimestres (ajustes.cardGranularity).
 export function colunasDoCartao(tab, mensal, ajustes) {
   if (!mensal) return ["saldo"];
   return reportColumns({
@@ -52,17 +53,27 @@ export function colunasDoCartao(tab, mensal, ajustes) {
     showPreviousBalance: false,
     showReportTotal: tab === "BP" ? ajustes.showReportTotalBP : tab === "DFC" ? ajustes.showReportTotalDFC : ajustes.showReportTotalDRE,
     bpMonthlyMode: ajustes.bpMonthlyMode,
+    granularity: ajustes.cardGranularity,
   });
 }
 
 // Como o cartão não mostra "Saldo anterior", o total da DRE é a soma dos
 // meses do período — senão abril + maio não batia com o total, que vinha
 // acumulado desde janeiro.
-export function valorDoCartao(row, column, { tab, bpMonthlyMode, months }) {
+export function valorDoCartao(row, column, { tab, bpMonthlyMode, months, granularity }) {
   if (column === "saldo") return row.saldo || 0;
-  if (row.isPercentage) return column === "total" ? row.saldo : row.monthValues?.[column] || 0;
+  if (row.isPercentage) return column === "total" ? row.saldo : percentualDaColuna(row, column, { months, granularity });
   if (column === "total" && tab === "DRE") return Object.values(row.monthValues || {}).reduce((sum, value) => sum + Number(value || 0), 0);
-  return columnValue(row, column, { tab, bpMonthlyMode, months });
+  return columnValue(row, column, { tab, bpMonthlyMode, months, granularity });
+}
+
+// Margem num bimestre/trimestre é a conta do bloco inteiro (EBITDA do bloco ÷ receita do bloco), não a média das margens dos meses.
+function percentualDaColuna(row, column, { months, granularity }) {
+  if (!/^\d{4}-[QB]\d$/.test(column)) return row.monthValues?.[column] || 0;
+  const doBloco = groupMonths(months, granularity).find((item) => item.key === column)?.months || [];
+  const somar = (valores) => doBloco.reduce((sum, month) => sum + Number(valores?.[month] || 0), 0);
+  const base = somar(row.razao?.base);
+  return nearZero(base) ? 0 : (somar(row.razao?.parte) / base) * 100;
 }
 
 export function columnLabel(column) {

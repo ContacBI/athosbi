@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Settings2 } from "lucide-react";
 import { useAppState, setData } from "../data/useStore.js";
-import { persistActiveCompany } from "../lib/companies.js";
+import { salvarAjuste } from "../lib/ajustesDoRelatorio.js";
 import { DENSITY_OPTIONS, writeStoredDensity } from "../lib/density.js";
 
 export default function ReportSettingsMenu({ tab }) {
@@ -25,14 +25,7 @@ export default function ReportSettingsMenu({ tab }) {
     saveSettings({ excludedNonOperatingCodes: Array.from(next) });
   }
 
-  function saveSettings(next) {
-    setData(next);
-    // Quem só tem acesso de leitura pode mexer nesses toggles à vontade pra
-    // ler o relatório do jeito que quiser — só não persiste no banco (o
-    // Supabase recusaria a escrita mesmo, ver RLS em supabase/schema.sql),
-    // então some ao recarregar a página em vez de tentar salvar e falhar.
-    if (state.isAdmin) persistActiveCompany();
-  }
+  const saveSettings = salvarAjuste;
 
   // Espaçamento entre colunas de mês é pessoal deste computador (ver
   // lib/density.js) — nunca passa por persistActiveCompany, só
