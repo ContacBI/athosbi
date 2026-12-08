@@ -559,11 +559,74 @@ function modulos(emp, fiscal) {
         return {
           mes: f.mes.slice(5), temNotas: true, credAnt: f.credAntIcms, creditos: f.icmsCred, debitos: f.icmsDeb, difalDebito: 0, difalCredito: 0, ajusteDebito: 0, ajusteCredito: 0,
           transferenciasRecebidas: 0, transferidoParaMatriz: null, saldo, aRecolher: saldo > 0 ? saldo : 0, credor: saldo < 0 ? -saldo : 0,
+          detalhe: detalheIcmsFicticio(f, emp),
         };
       }),
     },
   }));
   return { company_id: emp.id, carga, notas, icms };
+}
+
+// Abertura do mês da apuração de ICMS (mesmo formato do detalhe que a Central manda): reparte débitos e créditos do mês por CFOP, alíquota,
+// cliente/fornecedor, produto e maiores notas. Fictício e determinístico (varia com o mês). A soma por CFOP bate com débitos e créditos.
+const PRODUTOS_ICMS = [
+  ["90181980", "MONITOR MULTIPARAMETROS 12 POL", 0.3], ["90219081", "VALVULA CARDIACA BIOLOGICA 25MM", 0.22], ["90219012", "STENT VASCULAR CORONARIO 3.0X18MM", 0.14],
+  ["90213930", "PROTESE VASCULAR DACRON 8MM", 0.12], ["90183119", "SERINGA DESCARTAVEL 10ML (CX 100)", 0.07], ["90183929", "CATETER BALAO PTCA 2.5X20MM", 0.06],
+  ["94032090", "MESA AUXILIAR INOX 60X40", 0.05], ["40151900", "LUVA DE PROCEDIMENTO NITRILICA (CX 100)", 0.04],
+];
+function detalheIcmsFicticio(f, emp) {
+  const i = Number(f.mes.slice(5)) + Number(f.mes.slice(0, 4)) * 12;
+  const varia = (k) => 1 + 0.18 * Math.sin(i * 1.7 + k * 2.3);
+  // reparte o total pelos pesos (com variação), fechando o último no centavo
+  const repartir = (total, pesos) => {
+    const w = pesos.map((p, k) => p * varia(k)), soma = w.reduce((a, b) => a + b, 0);
+    const out = w.map((x) => r2((total * x) / soma));
+    out[out.length - 1] = r2(total - out.slice(0, -1).reduce((a, b) => a + b, 0));
+    return out;
+  };
+  const beta = String(emp.id).includes("beta");
+  // [CFOP, alíquota, peso, notas (fator)]
+  const saidas = [["5102", 18, 0.55, 3.1], ["6102", 12, 0.3, 2.2], ["6108", 7, 0.07, 0.5], ["5917", 18, 0.05, 0.6], ["6102", 4, 0.03, 0.3]];
+  const entradas = [["1102", 18, 0.46, 0.8], ["2102", 12, 0.34, 0.6], ["3102", 4, 0.12, 0.08], ["1202", 18, 0.05, 0.3], ["2102", 7, 0.03, 0.1]];
+  const cfop = [], aliqMap = new Map();
+  const montar = (lista, total, dir, nNotas) => {
+    const vals = repartir(total, lista.map((x) => x[2]));
+    lista.forEach(([c, al, , nf], k) => {
+      const icms = vals[k], base = r2(icms / (al / 100)), notas = Math.max(1, Math.round((nNotas * nf) / 4));
+      const existente = cfop.find((x) => x.cfop === c && x.dir === dir);
+      if (existente) Object.assign(existente, { icms: r2(existente.icms + icms), base: r2(existente.base + base), valor: r2(existente.valor + base), notas: existente.notas + notas, itens: existente.itens + notas * 3 });
+      else cfop.push({ cfop: c, dir, notas, itens: notas * 3, valor: base, base, icms });
+      const ka = dir + "|" + al, a = aliqMap.get(ka) || { aliq: al, dir, base: 0, icms: 0 };
+      a.base = r2(a.base + base); a.icms = r2(a.icms + icms); aliqMap.set(ka, a);
+    });
+  };
+  montar(saidas, f.icmsDeb, "s", f.notasVenda);
+  montar(entradas, f.icmsCred, "e", f.notasCompra);
+  const docCli = (k) => `981000${String(k + 1).padStart(2, "0")}000100`, docFor = (k) => `982000${String(k + 1).padStart(2, "0")}000100`;
+  const cli = CLIENTES.filter((c) => !c[1].includes("(FICTICIO)")), icmsCli = repartir(f.icmsDeb, cli.map((c) => c[2]));
+  const icmsFor = repartir(f.icmsCred, FORNECEDORES.map((x) => x[2]));
+  const contrapartes = [
+    ...FORNECEDORES.map((x, k) => ({ dir: "e", doc: docFor(k), nome: x[1], notas: Math.max(1, Math.round(f.notasCompra * x[2])), valor: r2(icmsFor[k] / 0.15), icms: icmsFor[k] })),
+    ...cli.map((c, k) => ({ dir: "s", doc: docCli(k), nome: c[1], notas: Math.max(1, Math.round(f.notasVenda * c[2])), valor: r2(icmsCli[k] / 0.14), icms: icmsCli[k] })),
+  ];
+  const ps = repartir(f.icmsDeb, PRODUTOS_ICMS.map((p) => p[2])), pe = repartir(f.icmsCred, PRODUTOS_ICMS.map((p, k) => p[2] * (k < 4 ? 1.1 : 0.8)));
+  const ncm = [
+    ...PRODUTOS_ICMS.map(([n, d], k) => ({ dir: "e", ncm: n, descricao: d, valor: r2(pe[k] / 0.15), icms: pe[k] })),
+    ...PRODUTOS_ICMS.map(([n, d], k) => ({ dir: "s", ncm: n, descricao: d, valor: r2(ps[k] / 0.14), icms: ps[k] })),
+  ];
+  const dia = (k) => `${f.mes}-${String(3 + ((k * 7 + i) % 25)).padStart(2, "0")}`;
+  const maiores = [
+    ...[0, 1, 2, 3, 4, 5].map((k) => ({ dir: "e", numero: String(41000 + i * 13 + k), data: dia(k), doc: docFor(k % FORNECEDORES.length), nome: FORNECEDORES[k % FORNECEDORES.length][1], valor: r2((f.icmsCred * (0.09 - k * 0.01)) / 0.15), icms: r2(f.icmsCred * (0.09 - k * 0.01)) })),
+    ...[0, 1, 2, 3, 4, 5].map((k) => ({ dir: "s", numero: String(8000 + i * 29 + k), data: dia(k + 3), doc: docCli(k % cli.length), nome: cli[k % cli.length][1], valor: r2((f.icmsDeb * (0.06 - k * 0.007)) / 0.14), icms: r2(f.icmsDeb * (0.06 - k * 0.007)) })),
+  ];
+  return {
+    notas: { entrada: f.notasCompra, saida: f.notasVenda, canceladas: beta ? 3 + (i % 3) : i % 2 },
+    cfop: cfop.sort((a, b) => b.icms - a.icms), aliq: [...aliqMap.values()].sort((a, b) => b.icms - a.icms), contrapartes, ncm, maiores,
+    fora: beta
+      ? { semCadastro: { qtd: 4 + (i % 5), icms: r2(f.icmsCred * 0.012) }, cfopExcluido: { qtd: 2, icms: r2(f.icmsCred * 0.004) }, usoConsumo: { qtd: 6 + (i % 4), icms: r2(f.icmsCred * 0.009) }, st: r2(f.icmsDeb * 0.02) }
+      : { semCadastro: { qtd: 0, icms: 0 }, cfopExcluido: { qtd: 0, icms: 0 }, usoConsumo: { qtd: 3, icms: r2(f.icmsCred * 0.004) }, st: 0 },
+    ajustes: [],
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

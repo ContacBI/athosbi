@@ -35,6 +35,7 @@ const CHAVES: Record<string, string> = {
   reforma_empresas: "id",
   reforma_acessos: "id",
   reforma_simulacoes: "id",
+  apuracao_icms: "company_id,cnpj,ano",
 };
 
 function resposta(corpo: unknown, status = 200) {
