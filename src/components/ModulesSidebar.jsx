@@ -1,5 +1,5 @@
 import { useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeftRight, BarChart3, GitCompareArrows, Gauge, LayoutGrid, PackageCheck, Percent, Target, X } from "lucide-react";
+import { ArrowLeftRight, BarChart3, GitCompareArrows, Gauge, LayoutGrid, PackageCheck, Percent, Receipt, Target, X } from "lucide-react";
 
 // Módulos da empresa aberta (menu lateral): o B.I Contábil (resumo, demonstrativos, indicadores, gráficos) e os módulos complementares.
 // Pra acrescentar um módulo novo é só uma linha aqui + a rota em App.jsx.
@@ -11,7 +11,7 @@ const MODULOS = [
     icone: LayoutGrid,
     to: "/empresa",
     // tudo que não é um dos módulos complementares abaixo é o B.I
-    ativo: (path) => !path.startsWith("/empresa/orcamento") && !path.startsWith("/empresa/carga-tributaria") && !path.startsWith("/empresa/analise-desempenho") && !path.startsWith("/empresa/entradas-saidas") && !path.startsWith("/empresa/dre-gerencial") && !path.startsWith("/empresa/revisa-nota") && !path.startsWith("/empresa/interno-contabil"),
+    ativo: (path) => !path.startsWith("/empresa/orcamento") && !path.startsWith("/empresa/carga-tributaria") && !path.startsWith("/empresa/analise-desempenho") && !path.startsWith("/empresa/entradas-saidas") && !path.startsWith("/empresa/dre-gerencial") && !path.startsWith("/empresa/revisa-nota") && !path.startsWith("/empresa/interno-contabil") && !path.startsWith("/empresa/apuracao-icms"),
   },
   {
     id: "orcamento",
@@ -70,6 +70,14 @@ const MODULOS = [
     icone: PackageCheck,
     to: "/empresa/revisa-nota",
     ativo: (path) => path.startsWith("/empresa/revisa-nota"),
+  },
+  {
+    id: "apuracao-icms",
+    nome: "Apuração de ICMS",
+    descricao: "Débitos, créditos e saldo mês a mês",
+    icone: Receipt,
+    to: "/empresa/apuracao-icms",
+    ativo: (path) => path.startsWith("/empresa/apuracao-icms"),
   },
 ];
 
