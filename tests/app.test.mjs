@@ -1398,12 +1398,24 @@ check("rótulo da filial pelo CNPJ", icms.rotuloDaFilial("07326871000149") === "
 const idsIcms = (alvo, grupo) => modAcesso.modulosAplicaveisAoAlvo(alvo, grupo, empRevisa).map((m) => m.id);
 check("Apuração de ICMS só aparece para empresa com a raiz de CNPJ cadastrada", idsIcms({ id: "m" }, false).includes("apuracao-icms") && !idsIcms({ id: "o" }, false).includes("apuracao-icms"), null);
 
+const detA = { notas: { entrada: 2, saida: 3, canceladas: 1 }, cfop: [{ cfop: "5102", dir: "s", notas: 3, itens: 5, valor: 1000, base: 1000, icms: 180 }, { cfop: "1102", dir: "e", notas: 2, itens: 2, valor: 500, base: 500, icms: 90 }],
+  aliq: [{ aliq: 18, dir: "s", base: 1000, icms: 180 }], contrapartes: [{ dir: "s", doc: "1", nome: "Cliente A", notas: 3, valor: 1000, icms: 180 }], ncm: [], maiores: [{ dir: "s", numero: "10", icms: 100 }],
+  fora: { semCadastro: { qtd: 1, icms: 5 }, cfopExcluido: { qtd: 0, icms: 0 }, usoConsumo: { qtd: 0, icms: 0 }, st: 0 }, ajustes: [] };
+const detB = { ...detA, cfop: [{ cfop: "5102", dir: "s", notas: 1, itens: 1, valor: 200, base: 200, icms: 36 }, { cfop: "6102", dir: "s", notas: 1, itens: 1, valor: 100, base: 100, icms: 12 }], maiores: [{ dir: "s", numero: "20", icms: 150 }] };
+const junto = icms.juntarDetalhes([detA, null, detB]);
+check("abertura do ICMS: junta meses somando por CFOP, contrapartes e fora; maiores notas da maior pra menor", junto.cfop.find((c) => c.cfop === "5102").icms === 216 && junto.cfop.find((c) => c.cfop === "5102").notas === 4 && junto.cfop.length === 3
+  && junto.contrapartes[0].icms === 360 && junto.fora.semCadastro.qtd === 2 && junto.maiores[0].numero === "20" && junto.notas.canceladas === 2 && icms.juntarDetalhes([null]) === null, junto);
+check("alíquota efetiva das saídas e rótulo do CFOP", Math.abs(icms.aliquotaEfetiva(detB) - 16) < 0.001 && icms.rotuloCfop("6102") === "Venda para outro estado" && icms.rotuloCfop("1202") === "Devolução no estado" && icms.rotuloCfop("2556") === "Uso e consumo de outro estado", icms.rotuloCfop("2556"));
+const totDet = icms.totalDasFiliais([{ meses: [{ ...mesI("01", { debitos: 180 }), detalhe: detA }] }, { meses: [{ ...mesI("01", { debitos: 48 }), detalhe: detB }] }]);
+check("total das filiais junta também a abertura de cada mês", totDet.meses[0].detalhe?.cfop.find((c) => c.cfop === "5102").icms === 216, totDet.meses[0].detalhe);
+
 section("Empresas modelo ALFA e BETA (fictícias)");
 const { gerarEmpresasModelo } = await import(pathToFileURL(path.join(ROOT, "scripts/gerar-empresas-modelo.mjs")).href);
 const planoModelo = (await src("importers/csv.js")).parseCsv(fs.readFileSync(path.join(ROOT, "public/data/plano_gerencial_padrao.csv"), "utf8"));
 const modelos = await gerarEmpresasModelo(planoModelo);
 check("empresas modelo: razão com débito = crédito, balancete fecha, clientes abertos por conta e Revisa Nota/ICMS liberados", modelos.length === 2 && modelos.every(({ company, journal }) =>
   Math.abs(journal.reduce((s, e) => s + e.debito - e.credito, 0)) < 0.05 && company.accounts.filter((a) => a.classificacao.startsWith("1.1.2.01.")).length === 10 && company.dashboardTabs.length === 4)
+  && modelos.every(({ modulos: mo }) => mo.icms.every((r) => r.dados.meses.every((m) => Math.abs(m.detalhe.cfop.filter((c) => c.dir === "s").reduce((t, c) => t + c.icms, 0) - m.debitos) < 0.02 && Math.abs(m.detalhe.cfop.filter((c) => c.dir === "e").reduce((t, c) => t + c.icms, 0) - m.creditos) < 0.02)))
   && modAcesso.modulosAplicaveisAoAlvo({ id: "a" }, false, [{ id: "a", cnpj: "99.888.777/0001-00" }]).some((m) => m.id === "apuracao-icms") && modAcesso.modulosAplicaveisAoAlvo({ id: "a" }, false, [{ id: "a", cnpj: "99.888.666/0001-95" }]).some((m) => m.id === "revisa-nota"), null);
 
 section("Revisa Nota: classificação no jeito do app do escritório");
