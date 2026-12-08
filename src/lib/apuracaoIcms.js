@@ -8,8 +8,8 @@ import { supabase } from "./supabaseClient.js";
 //         transferidoParaMatriz: number | null, saldo, aRecolher, credor }
 // saldo = débitos + DIFAL déb. + ajustes déb. − créditos − DIFAL créd. − ajustes créd. − saldo credor anterior (positivo = a recolher, negativo = credor).
 
-// Empresas com a apuração de ICMS na Central (raiz do CNPJ): Micromedical e Ponto Mix. Outra que passe a ter: é só incluir a raiz aqui.
-export const RAIZES_APURACAO_ICMS = ["07326871", "53700288"];
+// Empresas com a apuração de ICMS na Central (raiz do CNPJ): Micromedical e Ponto Mix, e as empresas modelo fictícias ALFA e BETA. Outra que passe a ter: é só incluir a raiz aqui.
+export const RAIZES_APURACAO_ICMS = ["07326871", "53700288", "99888777", "99888666"];
 
 export async function fetchApuracaoIcms(companyIds) {
   const ids = (companyIds || []).filter(Boolean);

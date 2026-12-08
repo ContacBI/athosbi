@@ -71,7 +71,7 @@ function Grafico({ meses }) {
           <YAxis tick={{ fontSize: 11, fill: "var(--color-ink-400)" }} tickFormatter={compacto} axisLine={false} tickLine={false} width={56} />
           <Tooltip content={<Dica />} cursor={{ fill: "var(--color-surface-muted)" }} />
           <Legend wrapperStyle={{ fontSize: 12 }} />
-          <Bar dataKey="debitos" name="Débitos" fill="#1e3a5f" radius={[3, 3, 0, 0]} maxBarSize={28} />
+          <Bar dataKey="debitos" name="Débitos" fill="#5b8def" radius={[3, 3, 0, 0]} maxBarSize={28} />
           <Bar dataKey="creditos" name="Créditos" fill="#10b981" radius={[3, 3, 0, 0]} maxBarSize={28} />
           <Line dataKey="saldo" name="Saldo (+ a recolher / − credor)" type="monotone" stroke="#e8691f" strokeWidth={2.5} dot={{ r: 3 }} />
         </ComposedChart>

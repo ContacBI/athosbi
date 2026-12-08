@@ -1398,6 +1398,14 @@ check("rótulo da filial pelo CNPJ", icms.rotuloDaFilial("07326871000149") === "
 const idsIcms = (alvo, grupo) => modAcesso.modulosAplicaveisAoAlvo(alvo, grupo, empRevisa).map((m) => m.id);
 check("Apuração de ICMS só aparece para empresa com a raiz de CNPJ cadastrada", idsIcms({ id: "m" }, false).includes("apuracao-icms") && !idsIcms({ id: "o" }, false).includes("apuracao-icms"), null);
 
+section("Empresas modelo ALFA e BETA (fictícias)");
+const { gerarEmpresasModelo } = await import(pathToFileURL(path.join(ROOT, "scripts/gerar-empresas-modelo.mjs")).href);
+const planoModelo = (await src("importers/csv.js")).parseCsv(fs.readFileSync(path.join(ROOT, "public/data/plano_gerencial_padrao.csv"), "utf8"));
+const modelos = await gerarEmpresasModelo(planoModelo);
+check("empresas modelo: razão com débito = crédito, balancete fecha, clientes abertos por conta e Revisa Nota/ICMS liberados", modelos.length === 2 && modelos.every(({ company, journal }) =>
+  Math.abs(journal.reduce((s, e) => s + e.debito - e.credito, 0)) < 0.05 && company.accounts.filter((a) => a.classificacao.startsWith("1.1.2.01.")).length === 10 && company.dashboardTabs.length === 4)
+  && modAcesso.modulosAplicaveisAoAlvo({ id: "a" }, false, [{ id: "a", cnpj: "99.888.777/0001-00" }]).some((m) => m.id === "apuracao-icms") && modAcesso.modulosAplicaveisAoAlvo({ id: "a" }, false, [{ id: "a", cnpj: "99.888.666/0001-95" }]).some((m) => m.id === "revisa-nota"), null);
+
 section("Revisa Nota: classificação no jeito do app do escritório");
 const leiRn = { "XII|5": { anexo: "XII", item: "5", descricao: "Artigos de prótese", rotulo: "alíquota zero", reducao: 100, codigos: [{ cClassTrib: "200004", nome: "Dispositivos médicos (Anexo XII)" }] }, "IV|62": { anexo: "IV", item: "62", descricao: "Cateteres", rotulo: "redução de 60%", reducao: 60, codigos: [{ cClassTrib: "200030", nome: "Redução 60%" }, { cClassTrib: "200005", nome: "Órgão público" }] } };
 const pend = { lc: true, cand: ["IV|62", "XII|5"], sug: { k: "IV|62", c: "alta" }, decisao: null };
