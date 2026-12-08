@@ -47,6 +47,7 @@ const TELAS = [
   [/^\/empresa\/dre-gerencial$/, "DRE Gerencial"],
   [/^\/empresa\/revisa-nota$/, "Revisa Nota"],
   [/^\/empresa\/interno-contabil$/, "Interno x Contábil"],
+  [/^\/empresa\/apuracao-icms$/, "Apuração de ICMS"],
   [/^\/reforma(\/.*)?$/, "Reforma Tributária"],
   [/^\/parametros\/central$/, "Parâmetros · Central"],
   [/^\/parametros\/(\w[\w-]*)/, "Parâmetros"],

@@ -1385,6 +1385,19 @@ const empRevisa = [{ id: "m", codigo: "305", cnpj: "07.326.871/0001-49" }, { id:
 const idsRevisa = (alvo, grupo) => modAcesso.modulosAplicaveisAoAlvo(alvo, grupo, empRevisa).map((m) => m.id);
 check("Revisa Nota só aparece para a empresa/grupo com a raiz de CNPJ da Micromedical", idsRevisa({ id: "m" }, false).includes("revisa-nota") && !idsRevisa({ id: "o" }, false).includes("revisa-nota") && idsRevisa({ companyIds: ["o", "m"] }, true).includes("revisa-nota"), null);
 
+section("Apuração de ICMS (Ferramentas)");
+const icms = await src("lib/apuracaoIcms.js");
+const mesI = (mes, o) => ({ mes, temNotas: true, credAnt: 0, creditos: 0, debitos: 0, difalDebito: 0, difalCredito: 0, ajusteDebito: 0, ajusteCredito: 0, transferenciasRecebidas: 0, transferidoParaMatriz: null, saldo: 0, aRecolher: 0, credor: 0, ...o });
+const matrizI = { meses: [mesI("01", { creditos: 100, debitos: 300, transferenciasRecebidas: 50, saldo: 250, aRecolher: 250 }), mesI("02", { creditos: 500, debitos: 200, saldo: -300, credor: 300 })] };
+const filialI = { meses: [mesI("01", { creditos: 10, debitos: 60, saldo: 50, transferidoParaMatriz: 50 }), mesI("02", { creditos: 40, debitos: 20, saldo: -20, credor: 20 })] };
+const totI = icms.totalDasFiliais([matrizI, filialI]);
+check("total das filiais: débitos/créditos somam; saldo transferido à matriz não entra de novo", totI.meses[0].debitos === 360 && totI.meses[0].creditos === 110 && totI.meses[0].saldo === 250 && totI.meses[0].aRecolher === 250 && totI.meses[1].credor === 320 && totI.meses[1].saldo === -320, totI);
+const resI = icms.resumoDoPeriodo(totI.meses);
+check("números do topo: débitos e créditos do ano, a recolher somado e credor do último mês", resI.debitos === 580 && resI.creditos === 650 && resI.aRecolher === 250 && resI.credorFinal === 320 && resI.ultimoMes === "02", resI);
+check("rótulo da filial pelo CNPJ", icms.rotuloDaFilial("07326871000149") === "Matriz" && icms.rotuloDaFilial("07326871000300") === "Filial 0003", null);
+const idsIcms = (alvo, grupo) => modAcesso.modulosAplicaveisAoAlvo(alvo, grupo, empRevisa).map((m) => m.id);
+check("Apuração de ICMS só aparece para empresa com a raiz de CNPJ cadastrada", idsIcms({ id: "m" }, false).includes("apuracao-icms") && !idsIcms({ id: "o" }, false).includes("apuracao-icms"), null);
+
 section("Revisa Nota: classificação no jeito do app do escritório");
 const leiRn = { "XII|5": { anexo: "XII", item: "5", descricao: "Artigos de prótese", rotulo: "alíquota zero", reducao: 100, codigos: [{ cClassTrib: "200004", nome: "Dispositivos médicos (Anexo XII)" }] }, "IV|62": { anexo: "IV", item: "62", descricao: "Cateteres", rotulo: "redução de 60%", reducao: 60, codigos: [{ cClassTrib: "200030", nome: "Redução 60%" }, { cClassTrib: "200005", nome: "Órgão público" }] } };
 const pend = { lc: true, cand: ["IV|62", "XII|5"], sug: { k: "IV|62", c: "alta" }, decisao: null };

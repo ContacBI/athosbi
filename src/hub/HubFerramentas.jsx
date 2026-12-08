@@ -63,6 +63,23 @@ function Previa({ id }) {
       </span>
     );
   }
+  if (id === "apuracao-icms") {
+    // débitos (navy) × créditos (verde) mês a mês, com a linha do saldo por cima
+    const meses = [[62, 48], [70, 55], [54, 60], [78, 52], [66, 58], [72, 50]];
+    return (
+      <span className="relative flex h-full items-end gap-2">
+        {meses.map(([deb, cred], i) => (
+          <span key={i} className="flex h-full flex-1 items-end gap-[3px]">
+            <span className="flex-1 rounded-t-md bg-[#1e3a5f]/80" style={{ height: `${deb}%` }} />
+            <span className="flex-1 rounded-t-md bg-[#10b981]/80" style={{ height: `${cred}%` }} />
+          </span>
+        ))}
+        <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <polyline points="8,70 25,66 42,88 58,60 75,74 92,62" fill="none" stroke="#e8691f" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
+        </svg>
+      </span>
+    );
+  }
   if (id === "interno-contabil") {
     // relatório interno (esquerda) ao lado da contabilidade (direita): as linhas que batem ficam iguais
     const linhas = [88, 64, 72, 46, 58];

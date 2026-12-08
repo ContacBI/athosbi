@@ -1,5 +1,6 @@
 import { supabase } from "./supabaseClient.js";
 import { equipeVeTudo, modulosDaEmpresa } from "./visibilidade.js";
+import { RAIZES_APURACAO_ICMS } from "./apuracaoIcms.js";
 
 // Dois módulos à parte, cada um com o seu cadastro e os seus acessos:
 //   B.I.  — a carteira do escritório. Cliente vê as empresas/grupos que
@@ -60,6 +61,7 @@ export const MODULOS_COMPLEMENTARES = [
   { id: "dre-gerencial", nome: "DRE Gerencial", rota: "/empresa/dre-gerencial", descricao: "Vendas e despesas do Gestão Click", soCodigos: CODIGOS_GESTAO_CLICK },
   { id: "interno-contabil", nome: "Interno x Contábil", rota: "/empresa/interno-contabil", descricao: "Demonstrativo interno conferido com a contabilidade e a DFC", soCodigos: CODIGOS_INTERNO_CONTABIL },
   { id: "revisa-nota", nome: "Revisa Nota", rota: "/empresa/revisa-nota", descricao: "Produtos e clientes: classificação IBS/CBS e perfil do comprador", soCnpjRaiz: RAIZES_REVISA_NOTA },
+  { id: "apuracao-icms", nome: "Apuração de ICMS", rota: "/empresa/apuracao-icms", descricao: "Débitos, créditos e saldo do ICMS mês a mês, por filial", soCnpjRaiz: RAIZES_APURACAO_ICMS },
 ];
 
 export function modulosLiberados(state) {
