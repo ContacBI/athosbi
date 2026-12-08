@@ -30,7 +30,7 @@ export async function isReformaEscritorio() {
 // tem uma delas — as demais empresas não têm esses dados. Outro cliente que passe a usar o Gestão Click: é só incluir o código aqui.
 export const CODIGOS_GESTAO_CLICK = ["120", "121", "122", "165", "223"];
 // Empresas com o Revisa Nota (raiz do CNPJ): hoje só a Micromedical. Outra empresa que passe a usar: é só incluir a raiz aqui (e mandar os dados pela função revisa-nota).
-export const RAIZES_REVISA_NOTA = ["07326871"];
+export const RAIZES_REVISA_NOTA = ["07326871", "99888777", "99888666"]; // + ALFA e BETA SAUDE TESTE (empresas modelo fictícias)
 // Grupo Concent (Quaent 349, Concent 350, Webconcent 351): o módulo "Interno x Contábil" (relatório gerencial interno do cliente conferido contra a contabilidade; a Central manda).
 export const CODIGOS_INTERNO_CONTABIL = ["349", "350", "351"];
 const semZeros = (valor) => String(valor ?? "").trim().replace(/^0+(?=\d)/, "");
