@@ -952,15 +952,16 @@ function dfcCodeHeuristic(code, cashValue, text = "") {
   return "DFC.OP.OUTROS";
 }
 
-function dfcLinkTarget(code, cashValue, links, overrides = []) {
+function dfcLinkTarget(code, cashValue, links, overrides = [], direcional = true) {
+  const dirigir = (destino) => (direcional ? directionalDfcTarget(destino, cashValue) : destino);
   const overrideMatch = overrides
     .filter((item) => code === item.codigo || code.startsWith(`${item.codigo}.`))
     .sort((a, b) => b.codigo.length - a.codigo.length)[0];
-  if (overrideMatch) return directionalDfcTarget(overrideMatch.destino, cashValue);
+  if (overrideMatch) return dirigir(overrideMatch.destino);
   const match = links
     .filter((link) => code === link.codigo || code.startsWith(`${link.codigo}.`))
     .sort((a, b) => b.codigo.length - a.codigo.length)[0];
-  return directionalDfcTarget(match?.destino || "", cashValue);
+  return dirigir(match?.destino || "");
 }
 
 // Opções válidas de destino da DFC direta (só as folhas "analíticas" da
@@ -975,17 +976,18 @@ export function dfcDirectTargetOptions() {
 // "Pra onde essa conta vai hoje" na DFC direta — mesma cadeia de resolução
 // usada de verdade no cálculo (vínculo desta empresa > vínculo global >
 // heurística por código), sem precisar de um lançamento real: usa
-// cashValue=1 (entrada) como direção neutra só pra exibição — contas
-// bidirecionais (empréstimos, imobilizado) aparecem aqui na variante de
-// ENTRADA; a direção de verdade é decidida por lançamento, não muda o que
-// fica salvo no vínculo.
+// o destino BASE da conta, sem o desvio por direção: o que está salvo no
+// vínculo aparece como foi escolhido (ex.: imobilizado = Compras de
+// imobilizado). A direção de verdade é decidida por lançamento no cálculo
+// (venda cai sozinha em Recebimentos por vendas de ativos).
 export function resolveDfcDirectDestino(codigoGerencial) {
   const code = String(codigoGerencial || "");
   if (!code) return "";
   const dfcConfig = prepareDfcConfig();
-  const linkTarget = dfcLinkTarget(code, 1, dfcConfig.links, dfcConfig.overrides);
+  const linkTarget = dfcLinkTarget(code, 1, dfcConfig.links, dfcConfig.overrides, false);
   if (linkTarget) return linkTarget;
-  return dfcCodeHeuristic(code, 1, "");
+  // investimento (01.02.*): a heurística muda de lado pelo sinal; aqui vale o lado da compra
+  return dfcCodeHeuristic(code, code.startsWith("01.02") ? -1 : 1, "");
 }
 
 function normalizeDfcLink(row, structureByNumber = new Map()) {
