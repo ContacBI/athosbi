@@ -16,6 +16,7 @@ import {
   moveExtraAccount,
   hasExtraChildren,
   setPlanoMaiusculo,
+  renamePlanoPadrao,
 } from "../../lib/planosPadrao.js";
 import { planNameCase } from "../../lib/planCase.js";
 import { remapPlanoCodes } from "../../lib/companies.js";
@@ -116,6 +117,52 @@ function TreeNode({ node, depth, expanded, toggle, onAddChild, onEditExtra, onMo
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+// Lápis da lista: muda só o NOME do plano (o id, as contas extras e as empresas que usam seguem iguais).
+function RenamePlanoModal({ plano, onClose }) {
+  const [nome, setNome] = useState(plano.nome);
+  const [error, setError] = useState("");
+  function handleSubmit(event) {
+    event.preventDefault();
+    if (!nome.trim()) {
+      setError("Dê um nome pro plano.");
+      return;
+    }
+    renamePlanoPadrao(plano.id, nome);
+    onClose();
+  }
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/40 px-4 backdrop-blur-sm" onClick={onClose}>
+      <form onSubmit={handleSubmit} className="w-full max-w-sm rounded-2xl bg-surface-card p-6 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+        <div className="flex items-start justify-between">
+          <div>
+            <p className="text-[11px] font-medium uppercase tracking-wide text-accent-600">Plano padrão</p>
+            <h2 className="mt-0.5 text-[16px] font-medium text-ink-900">Mudar o nome</h2>
+          </div>
+          <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-md text-ink-400 hover:bg-surface-muted hover:text-ink-700">
+            <X size={16} />
+          </button>
+        </div>
+        <input
+          autoFocus
+          value={nome}
+          onChange={(event) => setNome(event.target.value)}
+          className="mt-4 w-full rounded-md border border-line-strong px-3 py-2 text-sm outline-none focus:border-accent-500"
+        />
+        <p className="mt-2 text-[11.5px] text-ink-400">Só o nome muda — as contas extras e as empresas que usam o plano continuam iguais.</p>
+        {error && <p className="mt-3 text-[12px] text-danger-600">{error}</p>}
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="rounded-md border border-line-strong px-3.5 py-2 text-[13px] text-ink-600 hover:bg-surface-muted">
+            Cancelar
+          </button>
+          <button type="submit" className="rounded-md bg-accent-500 px-3.5 py-2 text-[13px] font-medium text-white hover:bg-accent-600">
+            Salvar
+          </button>
+        </div>
+      </form>
     </div>
   );
 }
@@ -700,6 +747,7 @@ export default function PlanoPadraoAdmin() {
   const state = useAppState();
   const [openId, setOpenId] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [renaming, setRenaming] = useState(null);
   const canEdit = state.isAdmin || (state.isColaborador && hasAnyResponsibility(state));
 
   // Clicar de novo em "Planos padrão" na barra lateral enquanto já se está
@@ -774,6 +822,17 @@ export default function PlanoPadraoAdmin() {
               {canEdit && (
                 <button
                   type="button"
+                  onClick={() => setRenaming(plano)}
+                  aria-label={`Mudar o nome de ${plano.nome}`}
+                  title="Mudar o nome"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-line-strong text-ink-500 hover:bg-accent-50 hover:text-accent-600"
+                >
+                  <Pencil size={13} />
+                </button>
+              )}
+              {canEdit && (
+                <button
+                  type="button"
                   onClick={() => {
                     if (companies.length > 0) {
                       alert(`Esse plano está em uso por ${companies.length} empresa${companies.length === 1 ? "" : "s"} — troque o plano delas primeiro.`);
@@ -792,6 +851,7 @@ export default function PlanoPadraoAdmin() {
         })}
       </div>
 
+      {renaming && <RenamePlanoModal plano={renaming} onClose={() => setRenaming(null)} />}
       {modalOpen && <NewPlanoModal onClose={() => setModalOpen(false)} onCreated={(plano) => { setModalOpen(false); setOpenId(plano.id); }} />}
     </div>
   );
