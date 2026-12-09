@@ -1557,6 +1557,13 @@ check("o tipo de acesso (perfil) do grupo também vale na empresa", !visH.oculto
   const abertura = contas.reduce((soma, item) => soma + Number(item.saldo_anterior || 0), 0);
   check("Contas com a mesma classificação: o movimento anterior ao período entra uma vez", Math.abs(Math.abs(abertura) - 2770) < 0.01, abertura);
 }
+{
+  // Vínculo DFC: a tela mostra o destino base da conta (compra de imobilizado), não o da venda
+  const { resolveDfcDirectDestino } = await src("data/calculations.js");
+  check("Vínculo DFC: imobilizado (01.02.03) aparece como Compras de imobilizado", resolveDfcDirectDestino("01.02.03.01") === "DFC.INV.IMOBILIZADO", resolveDfcDirectDestino("01.02.03.01"));
+  check("Vínculo DFC: investimentos (01.02.02) aparecem como Aquisição de ações/cotas", resolveDfcDirectDestino("01.02.02.01") === "DFC.INV.ACOES_COTAS", resolveDfcDirectDestino("01.02.02.01"));
+  check("Vínculo DFC: empréstimo (02.01.02) segue em Empréstimos tomados", resolveDfcDirectDestino("02.01.02.01") === "DFC.FIN.EMPRESTIMOS_TOMADOS", resolveDfcDirectDestino("02.01.02.01"));
+}
 console.log(`\n${total - failures} de ${total} testes passaram.`);
 if (failures) {
   console.log(`${failures} FALHA(S).`);
