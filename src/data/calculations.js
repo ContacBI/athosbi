@@ -900,7 +900,7 @@ function prepareDfcConfig() {
 }
 
 function normalizeDfcOverrides(rows) {
-  return (rows || []).map(normalizeDfcOverride).filter((item) => item.codigo && item.destino);
+  return (rows || []).map(normalizeDfcOverride).filter((item) => (item.codigo || item.conta) && item.destino);
 }
 
 function groupDfcOverrides() {
@@ -910,7 +910,7 @@ function groupDfcOverrides() {
 }
 
 function normalizeDfcOverride(row) {
-  return { codigo: String(row.codigo_gerencial || row.codigo || "").trim(), destino: String(row.destino || "").trim() };
+  return { codigo: String(row.codigo_gerencial || row.codigo || "").trim(), conta: String(row.classificacao_conta || "").trim(), destino: String(row.destino || "").trim() };
 }
 
 function classifyDfcEntry(cashEntry, counterpart, dfcConfig) {
@@ -918,7 +918,7 @@ function classifyDfcEntry(cashEntry, counterpart, dfcConfig) {
   const code = gerencialCodeForEntry(counterpart);
   const text = normalize(`${counterpart?.descricao_conta || ""} ${counterpart?.categoria_gerencial || ""} ${counterpart?.grupo_macro || ""} ${counterpart?.historico || cashEntry.historico || ""}`);
   const overrides = dfcConfig.overridesByCompany ? dfcConfig.overridesByCompany.get((counterpart || cashEntry)?.companyId) || [] : dfcConfig.overrides;
-  const linkTarget = dfcLinkTarget(code, cashValue, dfcConfig.links, overrides);
+  const linkTarget = dfcLinkTarget(code, cashValue, dfcConfig.links, overrides, true, String((counterpart || cashEntry)?.classificacao || "").split("::").pop());
   if (linkTarget) return linkTarget;
   const manualTarget = dfcRuleTarget(cashEntry, counterpart, code, text, dfcConfig.rules);
   if (manualTarget) {
@@ -952,10 +952,13 @@ function dfcCodeHeuristic(code, cashValue, text = "") {
   return "DFC.OP.OUTROS";
 }
 
-function dfcLinkTarget(code, cashValue, links, overrides = [], direcional = true) {
+function dfcLinkTarget(code, cashValue, links, overrides = [], direcional = true, conta = "") {
   const dirigir = (destino) => (direcional ? directionalDfcTarget(destino, cashValue) : destino);
+  // vínculo por CONTA (só ela) vence o vínculo por código gerencial (todas as contas do mesmo código)
+  const porConta = conta ? overrides.find((item) => item.conta && item.conta === conta) : null;
+  if (porConta) return dirigir(porConta.destino);
   const overrideMatch = overrides
-    .filter((item) => code === item.codigo || code.startsWith(`${item.codigo}.`))
+    .filter((item) => item.codigo && (code === item.codigo || code.startsWith(`${item.codigo}.`)))
     .sort((a, b) => b.codigo.length - a.codigo.length)[0];
   if (overrideMatch) return dirigir(overrideMatch.destino);
   const match = links
@@ -980,11 +983,11 @@ export function dfcDirectTargetOptions() {
 // vínculo aparece como foi escolhido (ex.: imobilizado = Compras de
 // imobilizado). A direção de verdade é decidida por lançamento no cálculo
 // (venda cai sozinha em Recebimentos por vendas de ativos).
-export function resolveDfcDirectDestino(codigoGerencial) {
+export function resolveDfcDirectDestino(codigoGerencial, classificacao = "") {
   const code = String(codigoGerencial || "");
   if (!code) return "";
   const dfcConfig = prepareDfcConfig();
-  const linkTarget = dfcLinkTarget(code, 1, dfcConfig.links, dfcConfig.overrides, false);
+  const linkTarget = dfcLinkTarget(code, 1, dfcConfig.links, dfcConfig.overrides, false, String(classificacao || ""));
   if (linkTarget) return linkTarget;
   // investimento (01.02.*): a heurística muda de lado pelo sinal; aqui vale o lado da compra
   return dfcCodeHeuristic(code, code.startsWith("01.02") ? -1 : 1, "");

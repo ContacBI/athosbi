@@ -30,9 +30,11 @@ export default function VinculoDfc() {
   const [search, setSearch] = useState("");
   const [picker, setPicker] = useState(null); // { codigoGerencial, current, contaLabel }
   const [pickerSearch, setPickerSearch] = useState("");
+  const [escopo, setEscopo] = useState("conta"); // "conta" = só esta conta; "codigo" = todas as contas do mesmo código gerencial
 
   const mappings = useMemo(() => new Map(state.mappings.map((row) => [row.classificacao, row])), [state.mappings]);
-  const overrideCodes = useMemo(() => new Set((state.dfcOverrides || []).map((row) => row.codigo_gerencial)), [state.dfcOverrides]);
+  const overrideCodes = useMemo(() => new Set((state.dfcOverrides || []).filter((row) => !row.classificacao_conta).map((row) => row.codigo_gerencial)), [state.dfcOverrides]);
+  const overrideContas = useMemo(() => new Set((state.dfcOverrides || []).filter((row) => row.classificacao_conta).map((row) => row.classificacao_conta)), [state.dfcOverrides]);
   const targetOptions = useMemo(() => dfcDirectTargetOptions(), [state.dfcStructure]);
   const targetByCode = useMemo(() => new Map(targetOptions.map((item) => [item.code, item])), [targetOptions]);
   const targetGroups = useMemo(() => {
@@ -59,19 +61,20 @@ export default function VinculoDfc() {
           const mapping = mappings.get(account.classificacao) || null;
           const codigoGerencial = mapping?.codigo_gerencial || "";
           const isCash = isCashGerencialCode(codigoGerencial);
-          const destino = codigoGerencial && !isCash ? resolveDfcDirectDestino(codigoGerencial) : "";
+          const destino = codigoGerencial && !isCash ? resolveDfcDirectDestino(codigoGerencial, account.classificacao) : "";
           return {
             account,
             mapping,
             codigoGerencial,
             isCash,
             destino,
-            hasOverride: codigoGerencial ? overrideCodes.has(codigoGerencial) : false,
+            hasOverride: overrideContas.has(account.classificacao) || (codigoGerencial ? overrideCodes.has(codigoGerencial) : false),
+            hasOverrideConta: overrideContas.has(account.classificacao),
           };
         })
         .sort((a, b) => compareClassification(a.account.classificacao, b.account.classificacao)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state.accounts, mappings, overrideCodes, state.dfcLinks, state.dfcOverrides]
+    [state.accounts, mappings, overrideCodes, overrideContas, state.dfcLinks, state.dfcOverrides]
   );
 
   const visible = useMemo(
@@ -89,25 +92,33 @@ export default function VinculoDfc() {
 
   function openPicker(row) {
     if (!row.codigoGerencial || row.isCash) return;
-    setPicker({ codigoGerencial: row.codigoGerencial, current: row.destino, contaLabel: row.account.nome_conta });
+    setPicker({ codigoGerencial: row.codigoGerencial, classificacao: row.account.classificacao, current: row.destino, contaLabel: row.account.nome_conta, hasOverrideConta: row.hasOverrideConta });
+    setEscopo("conta");
     setPickerSearch("");
   }
 
   function chooseDestino(code) {
     if (!picker) return;
-    const next = (state.dfcOverrides || []).filter((item) => item.codigo_gerencial !== picker.codigoGerencial);
-    next.push({ codigo_gerencial: picker.codigoGerencial, destino: code });
+    const porConta = escopo === "conta";
+    const next = (state.dfcOverrides || []).filter((item) => !mesmoEscopo(item));
+    next.push(porConta ? { classificacao_conta: picker.classificacao, destino: code } : { codigo_gerencial: picker.codigoGerencial, destino: code });
     setData({ dfcOverrides: next });
-    applySiblingDfcOverride(state.activeCompanyId, picker.codigoGerencial, code);
+    applySiblingDfcOverride(state.activeCompanyId, picker.codigoGerencial, code, porConta ? picker.classificacao : "");
     persistActiveCompany();
     setPicker(null);
   }
 
+  // o vínculo "deste escopo": da conta (classificacao_conta) ou do código gerencial inteiro
+  function mesmoEscopo(item) {
+    return escopo === "conta" ? item.classificacao_conta === picker.classificacao : !item.classificacao_conta && item.codigo_gerencial === picker.codigoGerencial;
+  }
+
   function resetDestino() {
     if (!picker) return;
-    const next = (state.dfcOverrides || []).filter((item) => item.codigo_gerencial !== picker.codigoGerencial);
+    const porConta = escopo === "conta";
+    const next = (state.dfcOverrides || []).filter((item) => !mesmoEscopo(item));
     setData({ dfcOverrides: next });
-    applySiblingDfcOverride(state.activeCompanyId, picker.codigoGerencial, null);
+    applySiblingDfcOverride(state.activeCompanyId, picker.codigoGerencial, null, porConta ? picker.classificacao : "");
     persistActiveCompany();
     setPicker(null);
   }
@@ -205,6 +216,13 @@ export default function VinculoDfc() {
                 <X size={16} />
               </button>
             </div>
+            <div className="flex gap-1.5 border-b border-line p-3 pb-2.5">
+              {[["conta", "Só esta conta"], ["codigo", "Todas do mesmo grupo"]].map(([valor, rotulo]) => (
+                <button key={valor} type="button" onClick={() => setEscopo(valor)} className={`flex-1 rounded-md border px-2 py-1.5 text-[12px] ${escopo === valor ? "border-accent-500 bg-accent-50 font-medium text-accent-700" : "border-line text-ink-600 hover:bg-surface-muted"}`}>
+                  {rotulo}
+                </button>
+              ))}
+            </div>
             <div className="border-b border-line p-3">
               <div className="relative">
                 <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-400" />
@@ -246,7 +264,7 @@ export default function VinculoDfc() {
               ))}
               {!visiblePickerOptions.length && <p className="px-3 py-8 text-center text-[12.5px] text-ink-400">Nenhum destino encontrado.</p>}
             </div>
-            {overrideCodes.has(picker.codigoGerencial) && (
+            {(escopo === "conta" ? overrideContas.has(picker.classificacao) : overrideCodes.has(picker.codigoGerencial)) && (
               <div className="border-t border-line p-3">
                 <button type="button" onClick={resetDestino} className="flex w-full items-center justify-center gap-1.5 rounded-md border border-line-strong py-2 text-[12px] text-ink-600 hover:bg-surface-muted">
                   <RotateCcw size={13} />

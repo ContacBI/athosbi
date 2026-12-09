@@ -398,18 +398,22 @@ export function applySiblingMappings(sourceCompanyId, newMappings) {
 
 // Vínculo DFC (tela "Vínculo DFC"): o destino é por código do plano gerencial, igual em todas as empresas do mesmo Plano padrão —
 // então mudar numa empresa muda nas irmãs (pedido do Izaias, 26/10/2026). destino null = voltou ao padrão (tira o ajuste das irmãs).
-export function applySiblingDfcOverride(sourceCompanyId, codigoGerencial, destino) {
+// Vínculo da DFC direta: por código gerencial ({ codigo_gerencial, destino }: todas as contas daquele código) ou por conta
+// ({ classificacao_conta, destino }: só aquela conta). Passe `classificacaoConta` pra trocar só uma conta.
+export function applySiblingDfcOverride(sourceCompanyId, codigoGerencial, destino, classificacaoConta = "") {
+  const mesmoVinculo = (item) => (classificacaoConta ? item.classificacao_conta === classificacaoConta : !item.classificacao_conta && item.codigo_gerencial === codigoGerencial);
+  const novoVinculo = classificacaoConta ? { classificacao_conta: classificacaoConta, destino } : { codigo_gerencial: codigoGerencial, destino };
   const source = state.companies.find((company) => company.id === sourceCompanyId);
-  if (!source?.planoPadraoId || !codigoGerencial) return 0;
+  if (!source?.planoPadraoId || !(codigoGerencial || classificacaoConta)) return 0;
   let changed = 0;
   const companies = state.companies.map((company) => {
     if (company.id === sourceCompanyId || company.planoPadraoId !== source.planoPadraoId) return company;
     const atuais = company.dfcOverrides || [];
-    const jaTem = atuais.find((item) => item.codigo_gerencial === codigoGerencial);
+    const jaTem = atuais.find(mesmoVinculo);
     if ((jaTem?.destino || null) === (destino || null)) return company;
     changed += 1;
-    const resto = atuais.filter((item) => item.codigo_gerencial !== codigoGerencial);
-    return { ...company, dfcOverrides: destino ? [...resto, { codigo_gerencial: codigoGerencial, destino }] : resto, updatedAt: new Date().toISOString() };
+    const resto = atuais.filter((item) => !mesmoVinculo(item));
+    return { ...company, dfcOverrides: destino ? [...resto, novoVinculo] : resto, updatedAt: new Date().toISOString() };
   });
   if (!changed) return 0;
   const active = companies.find((company) => company.id === state.activeCompanyId && company.id !== sourceCompanyId);
