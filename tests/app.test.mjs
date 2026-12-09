@@ -1560,8 +1560,17 @@ check("o tipo de acesso (perfil) do grupo também vale na empresa", !visH.oculto
 {
   // Vínculo DFC: a tela mostra o destino base da conta (compra de imobilizado), não o da venda
   const { resolveDfcDirectDestino } = await src("data/calculations.js");
+  const { state } = await src("data/store.js");
   check("Vínculo DFC: imobilizado (01.02.03) aparece como Compras de imobilizado", resolveDfcDirectDestino("01.02.03.01") === "DFC.INV.IMOBILIZADO", resolveDfcDirectDestino("01.02.03.01"));
   check("Vínculo DFC: investimentos (01.02.02) aparecem como Aquisição de ações/cotas", resolveDfcDirectDestino("01.02.02.01") === "DFC.INV.ACOES_COTAS", resolveDfcDirectDestino("01.02.02.01"));
+  // vínculo por conta: só a conta escolhida muda; as outras do mesmo código gerencial seguem o padrão
+  const guardado = state.dfcOverrides;
+  state.dfcOverrides = [{ classificacao_conta: "2.1.10.100.027", destino: "DFC.INV.IMOBILIZADO" }];
+  check("Vínculo DFC por conta: a conta escolhida vai pro destino dela", resolveDfcDirectDestino("02.01.01.01", "2.1.10.100.027") === "DFC.INV.IMOBILIZADO", resolveDfcDirectDestino("02.01.01.01", "2.1.10.100.027"));
+  check("Vínculo DFC por conta: outra conta do mesmo código gerencial não muda", resolveDfcDirectDestino("02.01.01.01", "2.1.10.100.031") === "DFC.OP.FORNECEDORES", resolveDfcDirectDestino("02.01.01.01", "2.1.10.100.031"));
+  state.dfcOverrides = [{ classificacao_conta: "2.1.10.100.027", destino: "DFC.INV.IMOBILIZADO" }, { codigo_gerencial: "02.01.01", destino: "DFC.OP.OUTROS" }];
+  check("Vínculo DFC: por conta vence o do código gerencial; as demais seguem o do código", resolveDfcDirectDestino("02.01.01.01", "2.1.10.100.027") === "DFC.INV.IMOBILIZADO" && resolveDfcDirectDestino("02.01.01.01", "2.1.10.100.031") === "DFC.OP.OUTROS");
+  state.dfcOverrides = guardado;
   check("Vínculo DFC: empréstimo (02.01.02) segue em Empréstimos tomados", resolveDfcDirectDestino("02.01.02.01") === "DFC.FIN.EMPRESTIMOS_TOMADOS", resolveDfcDirectDestino("02.01.02.01"));
 }
 console.log(`\n${total - failures} de ${total} testes passaram.`);
