@@ -4,7 +4,7 @@ import { useAppState, setData } from "../data/useStore.js";
 import { salvarAjuste } from "../lib/ajustesDoRelatorio.js";
 import { DENSITY_OPTIONS, writeStoredDensity } from "../lib/density.js";
 
-export default function ReportSettingsMenu({ tab }) {
+export default function ReportSettingsMenu({ tab, porEmpresa = false }) {
   const state = useAppState();
   const [open, setOpen] = useState(false);
 
@@ -35,6 +35,15 @@ export default function ReportSettingsMenu({ tab }) {
     writeStoredDensity(id);
   }
 
+  function setByCompany(valor) {
+    setData({ reportByCompany: valor });
+    try {
+      localStorage.setItem("athos.reportByCompany", valor ? "1" : "0");
+    } catch {
+      // sem localStorage: só não sobrevive a um F5
+    }
+  }
+
   return (
     <div className="relative" data-nao-imprimir="">
       <button
@@ -59,6 +68,12 @@ export default function ReportSettingsMenu({ tab }) {
               />
               Comparar meses
             </label>
+            {porEmpresa && !state.reportCompare && (
+              <label className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] text-ink-700 hover:bg-surface-muted">
+                <input type="checkbox" checked={Boolean(state.reportByCompany)} onChange={(event) => setByCompany(event.target.checked)} />
+                Mostrar por empresa
+              </label>
+            )}
             {canShowPrevious && (
               <label className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] text-ink-700 hover:bg-surface-muted">
               <input

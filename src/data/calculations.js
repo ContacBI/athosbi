@@ -1669,7 +1669,7 @@ function journalEntryMatchesAccount(entry, account) {
     || (accountName.length >= 8 && entryName.includes(accountName));
 }
 
-function comparableAccountName(value) {
+export function comparableAccountName(value) {
   return normalize(value).replace(/[^a-z0-9]+/g, " ").trim();
 }
 

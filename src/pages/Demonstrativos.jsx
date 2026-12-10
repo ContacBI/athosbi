@@ -20,7 +20,8 @@ import { exportDemonstrativoPdf, exportDemonstrativoExcel } from "../lib/exportL
 import { buildExecutiveDreRows, ebitdaChartData } from "../lib/executiveDre.js";
 import { money, moneyOrDash, periodLabelPt, balanceSheetLabel } from "../lib/format.js";
 import { useDownloadHandlers } from "../lib/pageActions.jsx";
-import { activeWorkspaceName } from "../lib/groups.js";
+import { activeWorkspaceName, groupCompanies } from "../lib/groups.js";
+import { valoresPorEmpresa } from "../lib/porEmpresa.js";
 import Placeholder from "../components/Placeholder.jsx";
 import LedgerModal from "../components/LedgerModal.jsx";
 import BuscaLancamentos from "../components/BuscaLancamentos.jsx";
@@ -128,7 +129,8 @@ function RowLabel({ row, canToggle, isOpen, isHighlight, comments = [] }) {
   );
 }
 
-function gridTemplate({ mode, columnsCount, showTrend, compareAV }) {
+function gridTemplate({ mode, columnsCount, showTrend, compareAV, empresas = 0 }) {
+  if (empresas) return `minmax(260px,1fr) ${Array(empresas + 1).fill("150px").join(" ")}`;
   if (mode === "comparativo") return compareAV ? "minmax(260px,1fr) 118px 70px 118px 70px 158px 90px" : "minmax(260px,1fr) 118px 118px 158px 90px";
   if (mode === "vertical" && columnsCount) return `minmax(260px,1fr) ${Array(columnsCount).fill("170px").join(" ")}`;
   if (mode === "vertical") return "minmax(260px,1fr) 118px 170px";
@@ -418,8 +420,17 @@ export default function Demonstrativos({ lockedTab: lockedTabProp } = {}) {
     granularity,
   ]);
 
-  const showTrend = mode === "padrao" && !appState.reportCompare;
-  const template = gridTemplate({ mode, columnsCount: columns?.length || 0, showTrend, compareAV });
+  // Grupo, sem comparar meses: uma coluna por empresa + o Total (ver lib/porEmpresa.js).
+  const grupo = appState.activeGroupId ? (appState.groups || []).find((item) => item.id === appState.activeGroupId) : null;
+  const porEmpresa = Boolean(grupo) && appState.reportByCompany && !appState.reportCompare && mode === "padrao";
+  const empresas = useMemo(() => (porEmpresa ? groupCompanies(grupo) : []), [porEmpresa, grupo, appState.companies]);
+  const valoresEmpresas = useMemo(
+    () => (empresas.length ? valoresPorEmpresa(tab, rows, empresas) : []),
+    [empresas, tab, rows, appState.periodStart, appState.periodEnd]
+  );
+  const colunaTotal = tab === "BP" ? "ending" : "saldo";
+  const showTrend = mode === "padrao" && !appState.reportCompare && !porEmpresa;
+  const template = gridTemplate({ mode, columnsCount: columns?.length || 0, showTrend, compareAV, empresas: empresas.length });
   const dreTreeForExecutive = useMemo(() => {
     if (tab !== "DRE" || (mode !== "executiva" && mode !== "graficos")) return [];
     return buildReportTree("DRE");
@@ -576,6 +587,7 @@ export default function Demonstrativos({ lockedTab: lockedTabProp } = {}) {
         { key: "pct", label: tab === "DRE" ? "% da receita" : "% do ativo" },
       ];
     }
+    if (porEmpresa) return [...empresas.map((company) => ({ key: company.id, label: company.name })), { key: "total", label: "Total" }];
     return columns.map((column) => ({ key: column, label: columnLabel(column) }));
   }
 
@@ -585,7 +597,7 @@ export default function Demonstrativos({ lockedTab: lockedTabProp } = {}) {
   // exporters use to reproduce the accounting team's report layout.
   function buildExportRows(format) {
     const activeRows = mode === "executiva" ? executiveRows : rows;
-    return activeRows.map((row) => {
+    return activeRows.map((row, rowIndex) => {
       const base = {
         codigo: row.codigo_gerencial || "",
         nome: row.categoria_gerencial || row.nome_conta || "",
@@ -619,6 +631,13 @@ export default function Demonstrativos({ lockedTab: lockedTabProp } = {}) {
           const value = columnValue(row, column, { tab, bpMonthlyMode: appState.bpMonthlyMode, months });
           const percent = horizontalPercent(row, column, { tab, bpMonthlyMode: appState.bpMonthlyMode, months });
           cells[column] = `${format(value)} (${format(percent, true)})`;
+        });
+        return { ...base, cells };
+      }
+      if (porEmpresa) {
+        const cells = { total: format(columnValue(row, colunaTotal, { tab })) };
+        empresas.forEach((company, i) => {
+          cells[company.id] = format(valoresEmpresas[i]?.[rowIndex] || 0);
         });
         return { ...base, cells };
       }
@@ -756,7 +775,7 @@ export default function Demonstrativos({ lockedTab: lockedTabProp } = {}) {
                 {conferencia.open > 0 && <span className={`rounded-full px-1.5 text-[10.5px] font-semibold tabular-nums ${conferencia.alta ? "bg-danger-600 text-white" : "bg-surface-muted text-ink-600"}`}>{conferencia.open}</span>}
               </button>
             )}
-            <ReportSettingsMenu tab={tab} />
+            <ReportSettingsMenu tab={tab} porEmpresa={Boolean(grupo) && mode === "padrao"} />
             <button
               type="button"
               onClick={() => setExpanded((value) => !value)}
@@ -956,7 +975,17 @@ export default function Demonstrativos({ lockedTab: lockedTabProp } = {}) {
                 style={{ gridTemplateColumns: template }}
               >
                 <span>Conta</span>
-                {(mode === "padrao" || mode === "horizontal") &&
+                {porEmpresa && (
+                  <>
+                    {empresas.map((company) => (
+                      <span key={company.id} className="truncate text-right" title={company.name}>
+                        {company.name}
+                      </span>
+                    ))}
+                    <span className="text-right text-ink-700">Total</span>
+                  </>
+                )}
+                {((mode === "padrao" && !porEmpresa) || mode === "horizontal") &&
                   columns.map((column) => (
                     <span key={column} className="text-right">
                       {columnLabel(column)}
@@ -1013,7 +1042,21 @@ export default function Demonstrativos({ lockedTab: lockedTabProp } = {}) {
                   >
                     <RowLabel row={row} canToggle={canToggle} isOpen={appState.expandedLines.has(row.codigo_gerencial)} isHighlight={isHighlight} comments={isSynthetic && periodComments.length ? commentsFor(periodComments, row.codigo_gerencial) : []} />
 
-                    {mode === "padrao" && (
+                    {porEmpresa && (
+                      <>
+                        {empresas.map((company, i) => {
+                          const value = valoresEmpresas[i]?.[index] || 0;
+                          return (
+                            <span key={company.id} className={`whitespace-nowrap text-right tabular-nums ${moneyClass(value)} ${isHighlight ? "font-semibold" : ""}`}>
+                              {money(value)}
+                            </span>
+                          );
+                        })}
+                        <span className={`whitespace-nowrap text-right font-semibold tabular-nums ${moneyClass(columnValue(row, colunaTotal, { tab }))}`}>{money(columnValue(row, colunaTotal, { tab }))}</span>
+                      </>
+                    )}
+
+                    {mode === "padrao" && !porEmpresa && (
                       <>
                         {columns.map((column) => {
                           const value = columnValue(row, column, { tab, bpMonthlyMode: appState.bpMonthlyMode, months, granularity });
