@@ -2,7 +2,8 @@ import { state } from "../data/useStore.js";
 import { visibleReportRows, reportMonths } from "../data/calculations.js";
 import { reportColumns, columnLabel, columnValue, isZeroNoMovement } from "./reportColumns.js";
 import { moneyOrDash, periodLabelPt, balanceSheetLabel } from "./format.js";
-import { activeWorkspaceName } from "./groups.js";
+import { activeWorkspaceName, groupCompanies } from "./groups.js";
+import { valoresPorEmpresa } from "./porEmpresa.js";
 
 function formatPercent(value) {
   if (!Number.isFinite(value)) return "—";
@@ -30,6 +31,11 @@ export function buildFullReportExport(tab) {
   const rows = state.hideZeroNoMovement ? built.filter((row) => row.natureza === "heading" || !isZeroNoMovement(row)) : built;
   const months = reportMonths();
   const showPreviousBalance = tab === "BP" ? state.showPreviousBalanceBP : state.showPreviousBalanceDRE;
+  // Grupo com "Mostrar por empresa": uma coluna por empresa + Total, igual à tela. Só no consolidado: nos arquivos de cada empresa as contas não
+  // têm companyId (ver withCompanyScope em groupExport.js).
+  const grupo = state.activeGroupId ? (state.groups || []).find((item) => item.id === state.activeGroupId) : null;
+  const empresas = grupo && state.reportByCompany && !state.reportCompare && state.accounts.some((account) => account.companyId) ? groupCompanies(grupo) : [];
+  const porEmpresa = empresas.length ? valoresPorEmpresa(tab, rows, empresas) : [];
   const columns = reportColumns({
     tab,
     reportCompare: state.reportCompare,
@@ -38,16 +44,16 @@ export function buildFullReportExport(tab) {
     bpMonthlyMode: state.bpMonthlyMode,
   });
 
-  const exportRows = rows.map((row) => ({
+  const celula = (row, valor) => (row.isPercentage ? formatPercent(valor) : moneyOrDash(valor));
+  const exportRows = rows.map((row, index) => ({
     codigo: row.codigo_gerencial || "",
     nome: row.categoria_gerencial || row.nome_conta || "",
     nivel: Number(row.nivel || 0),
     isAnalytic: row.kind !== "synthetic",
     cells: Object.fromEntries(
-      columns.map((column) => {
-        const raw = columnValue(row, column, { tab, bpMonthlyMode: state.bpMonthlyMode, months });
-        return [column, row.isPercentage ? formatPercent(raw) : moneyOrDash(raw)];
-      })
+      empresas.length
+        ? [...empresas.map((empresa, i) => [empresa.id, celula(row, porEmpresa[i][index])]), ["total", celula(row, columnValue(row, tab === "BP" ? "ending" : "saldo", { tab }))]]
+        : columns.map((column) => [column, celula(row, columnValue(row, column, { tab, bpMonthlyMode: state.bpMonthlyMode, months }))])
     ),
   }));
 
@@ -66,7 +72,7 @@ export function buildFullReportExport(tab) {
     reportName,
     metaLine,
     fileLabel: slug(`${reportName}_${workspaceName}`),
-    columns: columns.map((column) => ({ key: column, label: columnLabel(column) })),
+    columns: empresas.length ? [...empresas.map((empresa) => ({ key: empresa.id, label: empresa.name })), { key: "total", label: "Total" }] : columns.map((column) => ({ key: column, label: columnLabel(column) })),
     rows: exportRows,
   };
 }
