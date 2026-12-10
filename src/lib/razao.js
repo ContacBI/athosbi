@@ -6,7 +6,8 @@ import { balanceteCobrePeriodo, balanceteDoPeriodo, codigoDeExibicao, comparable
 
 const r2 = (valor) => Math.round((Number(valor) || 0) * 100) / 100;
 const digitos = (codigo) => String(codigo || "").replace(/\D/g, "");
-const emOrdem = (a, b) => String(a.codigo).localeCompare(String(b.codigo), "pt-BR", { numeric: true }) || String(a.nome).localeCompare(String(b.nome), "pt-BR");
+// A classificação da Domínio é posicional (1.1.10.200.7 fica dentro de 1.1.1): a ordem é a dos dígitos como texto, não a numérica por parte.
+export const emOrdem = (a, b) => digitos(a.codigo).localeCompare(digitos(b.codigo)) || String(a.nome).localeCompare(String(b.nome), "pt-BR");
 const nomeDoLancamento = (entry) => entry.descricao_conta || entry.nome_conta || entry.categoria_gerencial || codigoDeExibicao(entry.classificacao);
 
 /** Contas (analíticas) que dá pra marcar e os grupos (sintéticas) do plano de contas. */

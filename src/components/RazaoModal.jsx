@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { BookOpen, FileSpreadsheet, FileText, Search, X } from "lucide-react";
 import { useAppState } from "../data/useStore.js";
 import { activeWorkspaceName, groupCompanies } from "../lib/groups.js";
-import { arquivosDoRazao, contasDoGrupo, contasDoRazao } from "../lib/razao.js";
+import { arquivosDoRazao, contasDoGrupo, contasDoRazao, emOrdem } from "../lib/razao.js";
 import { blobDoRazaoExcel, blobDoRazaoPdf, downloadZip } from "../lib/exportLoaders.js";
 import { slug } from "../lib/demonstrativoExport.js";
 import { baixarBlob } from "../lib/exportVisual.js";
@@ -26,9 +26,8 @@ export default function RazaoModal({ onClose }) {
   // Árvore: grupos e contas na ordem do código; o recuo é o número de partes do código.
   const linhas = useMemo(() => {
     const dentro = grupos.map((item) => ({ tipo: "grupo", ...item, contas: contasDoGrupo(item, contas) })).filter((item) => item.contas.length);
-    const todas = [...dentro, ...contas.map((item) => ({ tipo: "conta", ...item }))].sort(
-      (a, b) => String(a.codigo).localeCompare(String(b.codigo), "pt-BR", { numeric: true }) || (a.tipo === "grupo" ? -1 : 1)
-    );
+    // no empate de código, o grupo fica antes da conta
+    const todas = [...dentro, ...contas.map((item) => ({ tipo: "conta", ...item }))].sort((a, b) => (String(a.codigo) === String(b.codigo) ? (a.tipo === "grupo" ? -1 : 1) : emOrdem(a, b)));
     const termo = norm(busca.trim());
     return termo ? todas.filter((item) => norm(`${item.codigo} ${item.nome}`).includes(termo)) : todas;
   }, [grupos, contas, busca]);
