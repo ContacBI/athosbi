@@ -20,6 +20,8 @@ export const exportMultiSheetExcel = lazy(() => import("./reportExcel.js"), "exp
 export const blobDePlanilhas = lazy(() => import("./reportExcel.js"), "blobDePlanilhas");
 export const downloadZip = lazy(() => import("./zipExport.js"), "downloadZip");
 export const exportDomSnapshotPdf = lazy(() => import("./domSnapshotPdf.js"), "exportDomSnapshotPdf");
+export const blobDoRazaoExcel = lazy(() => import("./razaoExcel.js"), "blobDoRazaoExcel");
+export const blobDoRazaoPdf = lazy(() => import("./razaoPdf.js"), "blobDoRazaoPdf");
 export const exportLedgerPdf = lazy(() => import("./ledgerPdf.js"), "exportLedgerPdf");
 export const exportLedgerExcel = lazy(() => import("./ledgerExcel.js"), "exportLedgerExcel");
 export const exportBuscaLancamentosExcel = lazy(() => import("./buscaLancamentosExcel.js"), "exportBuscaLancamentosExcel");

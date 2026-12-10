@@ -1,7 +1,7 @@
 import PeriodoInterno from "./PeriodoInterno.jsx";
 import { useMemo, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { ChevronDown, ChevronLeft, EyeOff, FileSpreadsheet, FileStack, FileText, LayoutGrid, Network, PanelLeft, Presentation, SlidersHorizontal, TriangleAlert, X } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronLeft, EyeOff, FileSpreadsheet, FileStack, FileText, LayoutGrid, Network, PanelLeft, Presentation, SlidersHorizontal, TriangleAlert, X } from "lucide-react";
 import { useAppState, setData, state } from "../data/useStore.js";
 import { missingMappingAccounts } from "../data/calculations.js";
 import { groupCompanies, activeWorkspaceName } from "../lib/groups.js";
@@ -16,6 +16,7 @@ import { exportDemonstrativoPdf, exportDemonstrativoExcel, exportMultiSheetExcel
 import { periodLabelPt } from "../lib/format.js";
 import { WIDGET_CATALOG } from "../lib/dashboardWidgets.js";
 import PeriodPicker from "./PeriodPicker.jsx";
+import RazaoModal from "./RazaoModal.jsx";
 import FechamentoMenu from "./FechamentoMenu.jsx";
 import { ModoDaTela } from "./VisaoClienteBotao.jsx";
 import { kAba, oculto } from "../lib/visibilidade.js";
@@ -294,6 +295,7 @@ function ReportsMenu() {
   const actions = usePageActions();
   const [open, setOpen] = useState(false);
   const [builderOpen, setBuilderOpen] = useState(false);
+  const [razaoOpen, setRazaoOpen] = useState(false);
   const [consolidatedIndividual, setConsolidatedIndividual] = useState(false);
   const [busy, setBusy] = useState(false);
   const hasData = appState.accounts.length > 0 || appState.journal.length > 0;
@@ -402,6 +404,20 @@ function ReportsMenu() {
                 type="button"
                 onClick={() => {
                   setOpen(false);
+                  setRazaoOpen(true);
+                }}
+                className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-surface-muted"
+              >
+                <BookOpen size={15} strokeWidth={1.8} className="mt-0.5 shrink-0 text-ink-500" />
+                <span>
+                  <span className="block text-[13px] text-ink-800">Razão das contas</span>
+                  <span className="block text-[11px] text-ink-400">Escolher contas e baixar os lançamentos</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
                   setBuilderOpen(true);
                 }}
                 className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-surface-muted"
@@ -418,6 +434,7 @@ function ReportsMenu() {
       </div>
 
       {builderOpen && <ReportBuilderModal onClose={() => setBuilderOpen(false)} />}
+      {razaoOpen && createPortal(<RazaoModal onClose={() => setRazaoOpen(false)} />, document.body)}
     </>
   );
 }
