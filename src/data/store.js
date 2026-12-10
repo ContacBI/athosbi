@@ -174,6 +174,8 @@ export const state = {
   // localStorage, não em selectCompany/createCompany como os campos por
   // empresa.
   reportDensity: readStoredDensity(),
+  // Demonstrativos de grupo com uma coluna por empresa (pessoal deste computador, como o espaçamento).
+  reportByCompany: readStoredByCompany(),
 };
 
 export function setData(partial) {
@@ -189,6 +191,14 @@ export function setData(partial) {
 // referência basta pra saber quando refazer.
 let mappingCache = { source: null, map: null };
 let planCache = { source: null, map: null };
+
+function readStoredByCompany() {
+  try {
+    return localStorage.getItem("athos.reportByCompany") === "1";
+  } catch {
+    return false;
+  }
+}
 
 export function mappingByClassification() {
   if (mappingCache.source !== state.mappings) {

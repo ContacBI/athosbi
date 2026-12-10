@@ -410,6 +410,31 @@ Object.assign(state, {
   dfcOverrides: [{ codigo_gerencial: primeiraConta?.codigo, destino: "DFC.FIN.CAPITAL" }],
 });
 const dfcGrupo = buildDfcDirect();
+// Demonstrativos por empresa: a soma das colunas é o Total do grupo, linha a linha (DRE e Balanço, até a conta).
+{
+  const { visibleReportRows } = await src("data/calculations.js");
+  const { valoresPorEmpresa } = await src("lib/porEmpresa.js");
+  const { columnValue } = await src("lib/reportColumns.js");
+  const abertas = state.expandedLines;
+  state.expandedLines = new Set(state.plano.map((row) => row.codigo_gerencial));
+  for (const tab of ["DRE", "BP"]) {
+    const rows = visibleReportRows(tab);
+    const colunas = valoresPorEmpresa(tab, rows, [{ ...company, journal }, { ...empresaB, journal }]);
+    const erradas = rows
+      .map((row, i) => ({ linha: row.codigo_gerencial || row.nome_conta, total: columnValue(row, tab === "BP" ? "ending" : "saldo", { tab }), soma: colunas[0][i] + colunas[1][i] }))
+      .filter((item) => !near(item.total, item.soma));
+    check(`${tab} por empresa: as colunas somam o Total em todas as linhas`, rows.some((row) => row.kind !== "synthetic") && erradas.length === 0, erradas.slice(0, 5));
+    check(`${tab} por empresa: não deixa o estado do grupo trocado`, state.activeGroupId === "grp_teste");
+  }
+  // na busca a conta aparece sem a linha dela por cima: o valor por empresa continua certo
+  const busca = state.search;
+  state.search = "caixa";
+  const achadas = visibleReportRows("BP");
+  const porBusca = valoresPorEmpresa("BP", achadas, [{ ...company, journal }, { ...empresaB, journal }]);
+  check("Por empresa com busca: contas somam o Total", achadas.some((row) => row.kind !== "synthetic") && achadas.every((row, i) => near(columnValue(row, "ending", { tab: "BP" }), porBusca[0][i] + porBusca[1][i])), achadas.length);
+  state.search = busca;
+  state.expandedLines = abertas;
+}
 const divergentes = dfcGrupo
   .filter((item) => !near(item.saldo, (dfcA.get(item.codigo_gerencial) || 0) + (dfcB.get(item.codigo_gerencial) || 0)))
   .map((item) => ({ linha: item.codigo_gerencial, grupo: item.saldo, soma: (dfcA.get(item.codigo_gerencial) || 0) + (dfcB.get(item.codigo_gerencial) || 0) }));
