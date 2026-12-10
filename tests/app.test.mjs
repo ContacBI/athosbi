@@ -433,6 +433,15 @@ const dfcGrupo = buildDfcDirect();
   const porBusca = valoresPorEmpresa("BP", achadas, [{ ...company, journal }, { ...empresaB, journal }]);
   check("Por empresa com busca: contas somam o Total", achadas.some((row) => row.kind !== "synthetic") && achadas.every((row, i) => near(columnValue(row, "ending", { tab: "BP" }), porBusca[0][i] + porBusca[1][i])), achadas.length);
   state.search = busca;
+  // o Excel/PDF do grupo (Gerar relatórios) sai pelo buildFullReportExport: tem que levar as mesmas colunas
+  const { buildFullReportExport } = await src("lib/demonstrativoExport.js");
+  const antes = { companies: state.companies, reportByCompany: state.reportByCompany, reportCompare: state.reportCompare };
+  Object.assign(state, { companies: [{ ...company, journal }, { ...empresaB, journal }], reportByCompany: true, reportCompare: false });
+  const arquivo = buildFullReportExport("DRE");
+  check("Excel do grupo por empresa: uma coluna por empresa + Total", arquivo.columns.map((c) => c.key).join() === [company.id, empresaB.id, "total"].join() && arquivo.rows.every((row) => row.cells.total !== undefined), arquivo.columns);
+  state.reportByCompany = false;
+  check("Excel do grupo sem a opção: segue com o saldo do período", buildFullReportExport("DRE").columns.map((c) => c.key).join() === "saldo");
+  Object.assign(state, antes);
   state.expandedLines = abertas;
 }
 const divergentes = dfcGrupo
