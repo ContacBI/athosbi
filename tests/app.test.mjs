@@ -444,6 +444,28 @@ const dfcGrupo = buildDfcDirect();
   Object.assign(state, antes);
   state.expandedLines = abertas;
 }
+// Razão das contas: DRE inteira, no grupo com a empresa em cada lançamento; consolidado = soma das empresas
+{
+  const { contasDoRazao, contasDoGrupo, montarRazao, arquivosDoRazao } = await src("lib/razao.js");
+  const { blobDoRazaoExcel } = await src("lib/razaoExcel.js");
+  const { contas, grupos } = contasDoRazao();
+  const dre = new Set(contas.filter((conta) => conta.demonstrativo === "DRE").map((conta) => conta.chave));
+  const consolidado = montarRazao(dre);
+  const soma = (lista) => Math.round(lista.reduce((t, conta) => t + conta.debitos - conta.creditos, 0) * 100) / 100;
+  const duas = [company, empresaB].map((e) => montarRazao(dre, { empresaId: e.id }));
+  check("Razão: marcar a DRE traz as contas de resultado com lançamentos", consolidado.length > 3 && consolidado.every((conta) => conta.linhas.length && conta.codigo.startsWith("9")), consolidado.map((c) => c.codigo));
+  check("Razão do grupo: cada lançamento diz a empresa e o consolidado é a soma das duas", consolidado.every((conta) => conta.linhas.every((linha) => linha.empresa)) && near(soma(consolidado), soma(duas[0]) + soma(duas[1])), { total: soma(consolidado), a: soma(duas[0]), b: soma(duas[1]) });
+  const ativo = new Set(contasDoGrupo({ codigo: "1" }, contas).map((conta) => conta.chave));
+  const caixa = montarRazao(ativo, { empresaId: company.id })[0];
+  check("Razão: saldo corre a partir do saldo anterior", caixa.comSaldo && near(caixa.saldoFinal, caixa.saldoAnterior + caixa.debitos - caixa.creditos) && near(caixa.linhas.at(-1)?.saldo ?? caixa.saldoAnterior, caixa.saldoFinal), caixa);
+  const arquivos = arquivosDoRazao(dre, { nome: "Grupo teste", empresas: [company, empresaB] });
+  check("Razão do grupo: consolidado + um por empresa", arquivos.length === 3 && arquivos[0].grupo && !arquivos[1].grupo, arquivos.map((a) => a.nome));
+  const blob = await blobDoRazaoExcel({ ...arquivos[0], periodo: "teste" });
+  check("Razão em Excel é gerado", blob.size > 3000, blob.size);
+  const { blobDoRazaoPdf } = await src("lib/razaoPdf.js");
+  const pdf = await blobDoRazaoPdf({ ...arquivos[0], periodo: "teste" });
+  check("Razão em PDF é gerado", pdf.size > 3000, pdf.size);
+}
 const divergentes = dfcGrupo
   .filter((item) => !near(item.saldo, (dfcA.get(item.codigo_gerencial) || 0) + (dfcB.get(item.codigo_gerencial) || 0)))
   .map((item) => ({ linha: item.codigo_gerencial, grupo: item.saldo, soma: (dfcA.get(item.codigo_gerencial) || 0) + (dfcB.get(item.codigo_gerencial) || 0) }));
