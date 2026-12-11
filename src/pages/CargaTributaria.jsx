@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Legend, LabelList, Line, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Pencil, Percent, SlidersHorizontal } from "lucide-react";
+import BotaoAtualizarCarga from "../components/BotaoAtualizarCarga.jsx";
 import { useAppState } from "../data/useStore.js";
 import { saveCargaContabil, saveCargaLayout, saveCargaManual } from "../lib/companies.js";
 import { aplicarContabil, aplicarManual, fetchCargaTributaria, pctCarga, somarCargas } from "../lib/cargaTributaria.js";
@@ -149,6 +150,7 @@ export default function CargaTributaria() {
   const [editando, setEditando] = useState(false);
   const [rascunho, setRascunho] = useState(null); // { ordem: [ids de todos os blocos], ligados: Set }
   const [salvando, setSalvando] = useState(false);
+  const [recarga, setRecarga] = useState(0); // muda quando a Central termina um "Atualizar da Domínio"
   const [empresasAbertas, setEmpresasAbertas] = useState(() => new Set()); // empresas do grupo com os tributos abertos na tabela "Por empresa"
   const alternarEmpresa = (id) => setEmpresasAbertas((atual) => { const novo = new Set(atual); if (novo.has(id)) novo.delete(id); else novo.add(id); return novo; });
 
@@ -173,6 +175,8 @@ export default function CargaTributaria() {
   const rows = grupo ? rowsGrupo : rowsEmpresa;
 
   const podeEditar = Boolean(!grupo && state.isAdmin || (!grupo && company && (company.responsaveis || []).includes(state.userEmail)));
+  // só a equipe pede (o banco recusa pedido de cliente); precisa do código da Domínio e do CNPJ
+  const podeAtualizar = Boolean(!grupo && company?.codigo && company?.cnpj && (state.isAdmin || state.isColaborador));
   const salvo = Array.isArray(company?.cargaLayout) ? company.cargaLayout.filter((id) => POR_ID.has(id)) : PADRAO;
   const ligados = editando && rascunho ? BLOCOS.map((b) => b.id).filter((id) => rascunho.ligados.has(id)).sort((a, b) => rascunho.ordem.indexOf(a) - rascunho.ordem.indexOf(b)) : salvo;
 
@@ -204,7 +208,7 @@ export default function CargaTributaria() {
   useEffect(() => {
     if (!company || state.activeGroupId) return undefined;
     let ativo = true;
-    setRows(null);
+    if (!recarga) setRows(null); // ao atualizar, a tela fica como está até a leitura nova chegar
     setError("");
     fetchCargaTributaria(company.id)
       .then((data) => {
@@ -219,7 +223,7 @@ export default function CargaTributaria() {
     return () => {
       ativo = false;
     };
-  }, [company?.id, state.activeGroupId]);
+  }, [company?.id, state.activeGroupId, recarga]);
 
   const row = useMemo(() => (rows || []).find((item) => item.ano === ano) || null, [rows, ano]);
   const anterior = useMemo(() => (rows || []).find((item) => item.ano === ano - 1) || null, [rows, ano]);
@@ -391,6 +395,7 @@ export default function CargaTributaria() {
       <div className="rounded-xl bg-surface-card p-6 shadow-sm">
         <p className="flex items-center gap-2 text-[15px] font-semibold text-ink-900"><Percent size={16} /> Carga tributária</p>
         <p className="mt-2 text-[13px] text-ink-500">Ainda não há dados de carga tributária para esta empresa. Eles vêm da apuração fiscal da Domínio e são atualizados todo dia; se a empresa já tem notas e apuração lá, é só aguardar o próximo envio.</p>
+        {podeAtualizar && <div className="mt-3"><BotaoAtualizarCarga key={company.id} company={company} ano={new Date().getFullYear()} mes={null} aoTerminar={() => setRecarga((n) => n + 1)} /></div>}
       </div>
     );
   }
@@ -983,6 +988,7 @@ export default function CargaTributaria() {
             {grupo && <p className="mt-1 max-w-2xl text-[12px] font-medium text-ink-600">Grupo {grupo.name}: soma de {membros.length} empresas ({membros.map((membro) => membro.name).join(", ")}). Cada uma entra com os valores informados à mão e a opção do contábil que tiver na própria empresa.</p>}
           </div>
           <div className="flex items-center gap-2">
+            {podeAtualizar && <BotaoAtualizarCarga key={company.id} company={company} ano={ano} mes={typeof sel === "number" ? sel : null} aoTerminar={() => setRecarga((n) => n + 1)} />}
             {podeEditar && !editando && (
               <button type="button" onClick={abrirPersonalizar} className="flex h-8 items-center gap-1.5 rounded-md border border-accent-500/40 bg-accent-500/10 px-3 text-[12px] font-medium text-accent-700 hover:bg-accent-500/20">
                 <SlidersHorizontal size={13} strokeWidth={1.8} /> Personalizar
