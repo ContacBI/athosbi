@@ -862,6 +862,32 @@ function findCashPieces(cashEntry, groupIndex, dayIndex) {
     if (extra) return closeCashPieces(cashEntry, [primary, extra]);
   }
 
+  // PAR DE CAIXA COM DIFERENÇA (lançamento composto com duas contas de caixa):
+  // ex. C Caixa 5.000,00 / D Banco 4.174,71 / D Descontos concedidos 825,29
+  // (a tarifa, com outro histórico). As duas pernas de caixa têm o mesmo
+  // histórico, uma sai e a outra entra; o que de fato mexeu no caixa é só a
+  // diferença (−825,29), e ela é a contrapartida que não é caixa do dia. Cada
+  // saída é pareada com uma entrada (na ordem do razão) e a diferença do par
+  // é casada com um lançamento não-caixa do dia de valor exato. A primeira
+  // perna do par leva a contrapartida; a outra é a transferência e fica de fora.
+  const pernas = (groupIndex.get(dfcGroupKey(cashEntry)) || []).filter(isCashEntry);
+  const saidas = pernas.filter((e) => entryValue(e) < 0);
+  const entradas = pernas.filter((e) => entryValue(e) > 0);
+  if (saidas.length && entradas.length) {
+    const posicao = saidas.includes(cashEntry) ? saidas.indexOf(cashEntry) : entradas.indexOf(cashEntry);
+    const saida = saidas[posicao];
+    const entrada = entradas[posicao];
+    if (saida && entrada) {
+      const liquido = Math.round(entryValue(saida) * 100) + Math.round(entryValue(entrada) * 100);
+      if (liquido !== 0) {
+        const mesmaDiferenca = saidas.slice(0, posicao).filter((s, i) => Math.round(entryValue(s) * 100) + Math.round(entryValue(entradas[i]) * 100) === liquido).length;
+        const fecham = sameDay.filter((e) => Math.round(entryValue(e) * 100) === -liquido);
+        const escolhida = fecham[mesmaDiferenca];
+        if (escolhida) return cashEntry === saida ? closeCashPieces(cashEntry, [escolhida]) : null;
+      }
+    }
+  }
+
   // Transferência por HISTÓRICO IDÊNTICO (mesma empresa+data+texto, ver
   // dfcGroupKey) E VALOR EXATO batendo — sinal forte o bastante pra vencer
   // o fallback mais fraco logo abaixo (daySingle: mesmo dia, QUALQUER
