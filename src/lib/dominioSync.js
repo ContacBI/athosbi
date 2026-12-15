@@ -98,7 +98,8 @@ function djb2(text) {
 function lineText(entry) {
   const classificacao = String(entry.classificacao ?? "").trim();
   const historico = String(entry.historico ?? "").trim().slice(0, 1000);
-  return `${String(entry.data || "").slice(0, 10)}|${classificacao}|${cents(entry.debito)}|${cents(entry.credito)}|${historico}`;
+  const lote = entry.lote_dominio ? `|L${entry.lote_dominio}` : "";
+  return `${String(entry.data || "").slice(0, 10)}|${classificacao}|${cents(entry.debito)}|${cents(entry.credito)}|${historico}${lote}`;
 }
 
 // Resumo do razão do portal por mês (quantidade, totais e assinatura) —
@@ -178,6 +179,7 @@ export async function fetchDominioEntries(codigo, cnpj, months, mappings) {
           credito,
           valor_liquido: debito - credito,
           arquivo_origem: origem,
+          ...(item.lote ? { lote_dominio: String(item.lote) } : {}),
         });
       });
     });

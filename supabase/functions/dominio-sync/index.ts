@@ -50,7 +50,9 @@
 //        "descricao_conta": "CARTÃO - VINDI",
 //        "historico": "Taxas de Cartão",
 //        "debito": 0, "credito": 3.08,     // um dos dois > 0
-//        "origem": "125013"           // opcional: nº do lançamento na Domínio
+//        "origem": "125013",          // opcional: nº do lançamento na Domínio
+//        "lote": "10423"              // opcional: nº do lote na Domínio (codi_lote); junta as pernas de
+//                                     // um lançamento composto (vários débitos p/ vários créditos)
 //      }]
 //    }
 //    Cada lançamento é UMA linha do diário (uma conta, débito OU crédito) —
@@ -177,7 +179,8 @@ function assinatura(linhas: Lancamento[]) {
   let a = 0;
   let b = 0;
   for (const linha of linhas) {
-    const texto = `${linha.data}|${linha.classificacao}|${Math.round(linha.debito * 100)}|${Math.round(linha.credito * 100)}|${linha.historico}`;
+    // O lote da Domínio só entra na assinatura quando existe: mês sem lote mantém a assinatura de sempre.
+    const texto = `${linha.data}|${linha.classificacao}|${Math.round(linha.debito * 100)}|${Math.round(linha.credito * 100)}|${linha.historico}${linha.lote ? `|L${linha.lote}` : ""}`;
     a = (a + fnv1a(texto)) >>> 0;
     b = (b + djb2(texto)) >>> 0;
   }
@@ -232,6 +235,7 @@ type Lancamento = {
   debito: number;
   credito: number;
   origem?: string;
+  lote?: string;
 };
 
 function validarLancamento(raw: Record<string, unknown>, competencia: string, index: number): Lancamento | string {
@@ -252,6 +256,7 @@ function validarLancamento(raw: Record<string, unknown>, competencia: string, in
     debito: cents(debito),
     credito: cents(credito),
     ...(raw?.origem !== undefined && raw?.origem !== null ? { origem: String(raw.origem).slice(0, 40) } : {}),
+    ...(raw?.lote !== undefined && raw?.lote !== null && String(raw.lote).trim() !== "" ? { lote: String(raw.lote).trim().slice(0, 20) } : {}),
   };
 }
 
