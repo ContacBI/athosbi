@@ -60,6 +60,7 @@ const GruposAdmin = lazy(() => import("./pages/parametros/GruposAdmin.jsx"));
 const DeParaAdmin = lazy(() => import("./pages/parametros/DeParaAdmin.jsx"));
 const Representantes = lazy(() => import("./pages/parametros/Representantes.jsx"));
 const ResponsaveisAdmin = lazy(() => import("./pages/parametros/ResponsaveisAdmin.jsx"));
+const DiagnosticoDfc = lazy(() => import("./pages/parametros/DiagnosticoDfc.jsx"));
 const BiAdmin = lazy(() => import("./pages/parametros/BiAdmin.jsx"));
 const AcessosAdmin = lazy(() => import("./pages/parametros/AcessosAdmin.jsx"));
 const Sistema = lazy(() => import("./pages/parametros/Sistema.jsx"));
@@ -184,6 +185,7 @@ function rotasDeCadastro() {
       <Route path="sistema" element={<Sistema />} />
       <Route path="sistema/plano-gerencial" element={<PlanoGerencial />} />
       <Route path="sistema/historico" element={<HistoricoVersoes />} />
+      <Route path="sistema/diagnostico-dfc" element={<DiagnosticoDfc />} />
       <Route path="planos-padrao" element={<PlanoPadraoAdmin />} />
       <Route path="colaborar" element={<ColaborarAdmin />} />
       <Route path="reforma" element={<ReformaParametros />} />
