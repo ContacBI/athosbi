@@ -382,8 +382,14 @@ check("Sem meta própria (só o padrão), o card não muda", cardGoal("ratio_mar
 // próprio. Cada linha da DFC do grupo tem que ser a soma do que cada empresa
 // mostra aberta sozinha (antes o grupo ignorava o vínculo da empresa).
 section("Grupo = soma das empresas");
-const { buildDfcDirect, buildReportTree: arvore, codigoDeExibicao } = await src("data/calculations.js");
+const { buildDfcDirect, buildReportTree: arvore, codigoDeExibicao, diagnosticarSemContrapartida } = await src("data/calculations.js");
 setCompanyState();
+{
+  const semCp = diagnosticarSemContrapartida();
+  const linhaSem = buildDfcDirect().flatMap((item) => item.contas || []).filter((conta) => conta.classificacao === "sem-contrapartida");
+  const somaSem = linhaSem.reduce((t, conta) => t + Number(conta.saldo || 0), 0);
+  check("Diagnóstico sem contrapartida bate com a linha da DFC", near(semCp.reduce((t, c) => t + c.sobra, 0), somaSem), { semCp: semCp.length, somaSem });
+}
 const primeiraConta = buildDfcDirect().find((item) => item.codigo_gerencial === "DFC.OP.CLIENTES")?.contas?.[0];
 const vinculo = { codigo_gerencial: primeiraConta?.codigo, destino: "DFC.OP.OUTROS" };
 const empresaB = { ...company, id: "emp_teste_b", name: "Empresa B", dfcOverrides: [vinculo] };

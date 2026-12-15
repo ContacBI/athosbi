@@ -1,5 +1,5 @@
 import { Navigate } from "react-router-dom";
-import { ListTree, GitBranch, History, SlidersHorizontal } from "lucide-react";
+import { ListTree, GitBranch, History, SearchCheck, SlidersHorizontal } from "lucide-react";
 import { useAppState } from "../../data/useStore.js";
 import PageHeader from "../../components/PageHeader.jsx";
 import FeaturePreviewCard from "../../components/FeaturePreviewCard.jsx";
@@ -16,6 +16,12 @@ const ITEMS = [
     title: "Histórico de versões (backup automático)",
     description: "Cada alteração no cadastro das empresas, grupos, plano e biblioteca guarda a versão anterior por 60 dias. Veja, baixe ou restaure.",
     to: "/parametros/sistema/historico",
+  },
+  {
+    icon: SearchCheck,
+    title: "Diagnóstico da DFC: sem contrapartida",
+    description: "Percorre todas as empresas e lista os lançamentos de caixa que a DFC não conseguiu ligar a uma contrapartida.",
+    to: "/parametros/sistema/diagnostico-dfc",
   },
   {
     icon: GitBranch,

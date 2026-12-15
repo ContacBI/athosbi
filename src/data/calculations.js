@@ -208,6 +208,38 @@ function applyInstitutoSubtotals(byCode, structure) {
   sumDfcRows(byCode, "DFC.CASH.VARIACAO", variacao);
 }
 
+// Diagnóstico: lista os lançamentos de caixa que a DFC direta não conseguiu
+// explicar e mandou pra "Sem contrapartida identificada" (mesma varredura do
+// buildDfcDirect, mas devolvendo cada caso com o motivo provável). Usa o
+// razão e o período que estão no estado agora.
+export function diagnosticarSemContrapartida() {
+  const entries = filteredJournal();
+  const groupIndex = indexByKey(entries, dfcGroupKey);
+  const dayIndex = indexByKey(entries, dfcDayKey);
+  const casos = [];
+  entries.filter(isCashEntry).forEach((entry) => {
+    if (isOpeningBalanceEntry(entry)) return;
+    const result = findCashPieces(entry, groupIndex, dayIndex);
+    if (!result || Math.round(result.leftover * 100) === 0) return;
+    const mesmoDia = (dayIndex.get(dfcDayKey(entry)) || []).filter((item) => item !== entry && !isCashEntry(item));
+    let motivo;
+    if (result.pieces.length) motivo = "O histórico bate com uma conta, mas o valor dela não fecha com o do caixa (sobrou a diferença)";
+    else if (!mesmoDia.length) motivo = "Não há nenhuma outra perna não-caixa lançada nesse dia";
+    else motivo = `Há ${mesmoDia.length} lançamento(s) no dia, mas nenhuma combinação fecha o valor do caixa`;
+    casos.push({
+      data: String(entry.data || "").slice(0, 10),
+      historico: entry.historico || "",
+      conta: entry.descricao_conta || entry.classificacao || "",
+      valorCaixa: entryValue(entry),
+      sobra: result.leftover,
+      motivo,
+      parcial: result.pieces.length > 0,
+      lote: entry.lote ?? entry.codi_lote ?? "",
+    });
+  });
+  return casos;
+}
+
 export function buildDfcDirect() {
   const instituto = institutoModel();
   const structure = instituto ? institutoStructure(instituto) : dfcStructure();
