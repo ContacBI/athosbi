@@ -220,7 +220,7 @@ export function diagnosticarSemContrapartida() {
   entries.filter(isCashEntry).forEach((entry) => {
     if (isOpeningBalanceEntry(entry)) return;
     const result = findCashPieces(entry, groupIndex, dayIndex);
-    if (!result || Math.round(result.leftover * 100) === 0) return;
+    if (!result || Math.round(result.leftover * 100) === 0 || isImplantacaoSaldo(entry)) return;
     const mesmoDia = (dayIndex.get(dfcDayKey(entry)) || []).filter((item) => item !== entry && !isCashEntry(item));
     let motivo;
     if (result.pieces.length) motivo = "O histórico bate com uma conta, mas o valor dela não fecha com o do caixa (sobrou a diferença)";
@@ -731,6 +731,13 @@ export function isCashGerencialCode(codigoGerencial) {
   return code === "01.01.01" || code.startsWith("01.01.01.");
 }
 
+// "IMPLANTAÇÃO DE SALDO": lançamento que abre o saldo da empresa na Domínio. Não é
+// falha de contrapartida: entra na DFC (a variação de caixa vem do balancete e
+// precisa fechar) numa linha própria, "Implantação de saldo".
+export function isImplantacaoSaldo(entry) {
+  return normalize(entry?.historico).includes("implantacao de saldo");
+}
+
 function isOpeningBalanceEntry(entry) {
   return normalize(entry.historico).includes("saldo anterior");
 }
@@ -1092,7 +1099,8 @@ function addDfcAnalytic(row, cashEntry, counterpart, value, month, analyticsByRo
   // categoria mais ampla (ex.: todo mundo virando "RECEITAS ANHANGUERA" e
   // sumindo "CLIENTES DIVERSOS").
   const nameKey = comparableAccountName(counterpart?.descricao_conta || counterpart?.categoria_gerencial || "");
-  const key = isGroupAccount && nameKey ? `grupo::${nameKey}` : counterpart?.classificacao || counterpart?.codigo_gerencial || "sem-contrapartida";
+  const semCp = !counterpart ? (isImplantacaoSaldo(cashEntry) ? "implantacao-de-saldo" : "sem-contrapartida") : "";
+  const key = isGroupAccount && nameKey ? `grupo::${nameKey}` : counterpart?.classificacao || counterpart?.codigo_gerencial || semCp;
   const rowAnalytics = analyticsByRow.get(row.codigo_gerencial) || new Map();
   analyticsByRow.set(row.codigo_gerencial, rowAnalytics);
   let analytic = rowAnalytics.get(key);
@@ -1103,7 +1111,7 @@ function addDfcAnalytic(row, cashEntry, counterpart, value, month, analyticsByRo
       classificacao: isGroupAccount ? [] : counterpart?.classificacao || key,
       codigo: counterpart?.codigo_gerencial || "",
       codigo_gerencial: row.codigo_gerencial,
-      nome_conta: counterpart?.descricao_conta || counterpart?.categoria_gerencial || "Sem contrapartida identificada",
+      nome_conta: counterpart?.descricao_conta || counterpart?.categoria_gerencial || (semCp === "implantacao-de-saldo" ? "Implantação de saldo" : "Sem contrapartida identificada"),
       categoria_gerencial: counterpart?.categoria_gerencial || "",
       grupo_macro: row.grupo_macro,
       nivel: Number(row.nivel || 1) + 1,

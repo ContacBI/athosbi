@@ -388,6 +388,8 @@ setCompanyState();
   const semCp = diagnosticarSemContrapartida();
   const linhaSem = buildDfcDirect().flatMap((item) => item.contas || []).filter((conta) => conta.classificacao === "sem-contrapartida");
   const somaSem = linhaSem.reduce((t, conta) => t + Number(conta.saldo || 0), 0);
+  const { isImplantacaoSaldo } = await src("data/calculations.js");
+  check("Implantação de saldo é reconhecida (com ou sem acento)", isImplantacaoSaldo({ historico: "IMPLANTAÇÃO DE SALDO" }) && isImplantacaoSaldo({ historico: "implantacao de saldo - banco" }) && !isImplantacaoSaldo({ historico: "RECEBIMENTO VENDA" }), null);
   check("Diagnóstico sem contrapartida bate com a linha da DFC", near(semCp.reduce((t, c) => t + c.sobra, 0), somaSem), { semCp: semCp.length, somaSem });
 }
 const primeiraConta = buildDfcDirect().find((item) => item.codigo_gerencial === "DFC.OP.CLIENTES")?.contas?.[0];
