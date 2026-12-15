@@ -864,27 +864,36 @@ function findCashPieces(cashEntry, groupIndex, dayIndex) {
 
   // PAR DE CAIXA COM DIFERENÇA (lançamento composto com duas contas de caixa):
   // ex. C Caixa 5.000,00 / D Banco 4.174,71 / D Descontos concedidos 825,29
-  // (a tarifa, com outro histórico). As duas pernas de caixa têm o mesmo
-  // histórico, uma sai e a outra entra; o que de fato mexeu no caixa é só a
-  // diferença (−825,29), e ela é a contrapartida que não é caixa do dia. Cada
-  // saída é pareada com uma entrada (na ordem do razão) e a diferença do par
-  // é casada com um lançamento não-caixa do dia de valor exato. A primeira
-  // perna do par leva a contrapartida; a outra é a transferência e fica de fora.
+  // (a tarifa, com outro histórico), ou C Caixa 975,00 + C Juros 20,79 / D Banco
+  // 992,29 + D Descontos 3,50. As duas pernas de caixa têm o mesmo histórico,
+  // uma sai e a outra entra; o que de fato mexeu no caixa é só a diferença, e
+  // ela é fechada por UMA ou MAIS contas que não são caixa do mesmo dia
+  // (histórico qualquer). Cada saída é pareada com uma entrada (na ordem do
+  // razão); os pares anteriores já consomem as contas que usaram, então
+  // lotes repetidos no mesmo dia não disputam a mesma conta. A primeira perna
+  // do par leva as contrapartidas; a outra é a transferência e fica de fora.
   const pernas = (groupIndex.get(dfcGroupKey(cashEntry)) || []).filter(isCashEntry);
   const saidas = pernas.filter((e) => entryValue(e) < 0);
   const entradas = pernas.filter((e) => entryValue(e) > 0);
   if (saidas.length && entradas.length) {
     const posicao = saidas.includes(cashEntry) ? saidas.indexOf(cashEntry) : entradas.indexOf(cashEntry);
-    const saida = saidas[posicao];
-    const entrada = entradas[posicao];
-    if (saida && entrada) {
-      const liquido = Math.round(entryValue(saida) * 100) + Math.round(entryValue(entrada) * 100);
-      if (liquido !== 0) {
-        const mesmaDiferenca = saidas.slice(0, posicao).filter((s, i) => Math.round(entryValue(s) * 100) + Math.round(entryValue(entradas[i]) * 100) === liquido).length;
-        const fecham = sameDay.filter((e) => Math.round(entryValue(e) * 100) === -liquido);
-        const escolhida = fecham[mesmaDiferenca];
-        if (escolhida) return cashEntry === saida ? closeCashPieces(cashEntry, [escolhida]) : null;
+    if (saidas[posicao] && entradas[posicao]) {
+      let restantes = sameDay;
+      let doPar = null;
+      for (let i = 0; i <= posicao; i += 1) {
+        if (!saidas[i] || !entradas[i]) break;
+        const liquido = Math.round(entryValue(saidas[i]) * 100) + Math.round(entryValue(entradas[i]) * 100);
+        if (liquido === 0) continue;
+        const unica = restantes.find((e) => Math.round(entryValue(e) * 100) === -liquido);
+        const achadas = unica ? [unica] : findClosingCombination({ debito: liquido > 0 ? liquido / 100 : 0, credito: liquido < 0 ? -liquido / 100 : 0 }, restantes);
+        if (!achadas.length) {
+          if (i === posicao) doPar = null;
+          continue;
+        }
+        restantes = restantes.filter((e) => !achadas.includes(e));
+        if (i === posicao) doPar = achadas;
       }
+      if (doPar) return cashEntry === saidas[posicao] ? closeCashPieces(cashEntry, doPar) : null;
     }
   }
 

@@ -409,6 +409,17 @@ setCompanyState();
   check("Composto Caixa/Banco + despesa do dia não vira 'sem contrapartida'", casoUm.length === 0, casoUm);
   check("...e a DFC conta só a diferença (−825,29)", near(dfcUm?.saldo, -825.29), dfcUm?.saldo);
   check("Três lotes iguais no mesmo dia: nenhum sobra e a DFC soma −2.475,87", casosTres.length === 0 && near(dfcTres?.saldo, -2475.87), { sobra: casosTres.length, saldo: dfcTres?.saldo });
+  // Lote 10414: D Banco 992,29 + D Descontos 3,50 / C Caixa 975,00 + C Juros 20,79 (cada conta com seu histórico)
+  state.journal = [
+    caixa("RECEBIMENTO VENDA 2008", 0, 975, "CX"),
+    caixa("RECEBIMENTO VENDA 2008", 992.29, 0, "BC"),
+    { data: PERIOD.start, historico: "JUROS RECEBIDOS REF VENDA 2008", classificacao: "X.JR", codigo_gerencial: "DRE.14.01.01", descricao_conta: "JUROS E MULTAS ATIVAS", debito: 0, credito: 20.79 },
+    { data: PERIOD.start, historico: "TARIFA DESCONTADA REF VENDA 2008", classificacao: "X.DC", codigo_gerencial: "DRE.04.03.07.01", descricao_conta: "DESCONTOS CONCEDIDOS", debito: 3.5, credito: 0 },
+  ];
+  const casosJuros = diagnosticarSemContrapartida();
+  const dfcJuros = buildDfcDirect().find((item) => item.codigo_gerencial === "DFC.OP.CAIXA_LIQUIDO");
+  state.journal = journalOriginal;
+  check("Composto com duas contas na diferença (juros + tarifa) não vira 'sem contrapartida'", casosJuros.length === 0 && near(dfcJuros?.saldo, 17.29), { sobra: casosJuros.length, saldo: dfcJuros?.saldo });
 }
 const primeiraConta = buildDfcDirect().find((item) => item.codigo_gerencial === "DFC.OP.CLIENTES")?.contas?.[0];
 const vinculo = { codigo_gerencial: primeiraConta?.codigo, destino: "DFC.OP.OUTROS" };
