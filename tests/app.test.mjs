@@ -420,6 +420,29 @@ setCompanyState();
   const dfcJuros = buildDfcDirect().find((item) => item.codigo_gerencial === "DFC.OP.CAIXA_LIQUIDO");
   state.journal = journalOriginal;
   check("Composto com duas contas na diferença (juros + tarifa) não vira 'sem contrapartida'", casosJuros.length === 0 && near(dfcJuros?.saldo, 17.29), { sobra: casosJuros.length, saldo: dfcJuros?.saldo });
+  // Pernas de caixa com históricos diferentes: D Caixa 199.830,53 / C Sicoob 23.273,77 + C Descontos obtidos 176.556,76
+  state.journal = [
+    { data: PERIOD.start, historico: "31248187 DEB.TIT.COMPE EFETIVADO", classificacao: "X.CX", codigo_gerencial: "01.01.01.01", descricao_conta: "CAIXA", debito: 199830.53, credito: 0 },
+    { data: PERIOD.start, historico: "DESCONTO", classificacao: "X.SC", codigo_gerencial: "01.01.01.02", descricao_conta: "BANCO SICOOB", debito: 0, credito: 23273.77 },
+    { data: PERIOD.start, historico: "DESCONTO", classificacao: "X.DO", codigo_gerencial: "DRE.14.01.01", descricao_conta: "DESCONTOS OBTIDOS", debito: 0, credito: 176556.76 },
+  ];
+  const casosDesc = diagnosticarSemContrapartida();
+  const dfcDesc = buildDfcDirect().find((item) => item.codigo_gerencial === "DFC.OP.CAIXA_LIQUIDO");
+  state.journal = journalOriginal;
+  check("Lote com pernas de caixa de históricos diferentes (desconto de títulos) não vira 'sem contrapartida'", casosDesc.length === 0 && near(dfcDesc?.saldo, 176556.76), { sobra: casosDesc.length, saldo: dfcDesc?.saldo });
+  // Cobrança com 2 vendas: D Banco 8.996,50 / C Caixa 4.500 (venda A) + C Caixa 4.500 (venda B) + tarifas 1,76 e 1,74
+  const dia = (extra) => ({ data: PERIOD.start, classificacao: "X." + extra.d, codigo_gerencial: extra.c, descricao_conta: extra.d, historico: extra.h, debito: extra.deb || 0, credito: extra.cred || 0 });
+  state.journal = [
+    dia({ d: "BC", c: "01.01.01.02", h: "RECEBIMENTO DE COBRANCA - VENDA 1727; VENDA 1762", deb: 8996.5 }),
+    dia({ d: "CX", c: "01.01.01.01", h: "RECEBIMENTO VENDA 1727", cred: 4500 }),
+    dia({ d: "CX", c: "01.01.01.01", h: "RECEBIMENTO VENDA 1762", cred: 4500 }),
+    dia({ d: "T1", c: "DRE.04.03.07.01", h: "TARIFA DESCONTADA REF VENDA 1727", deb: 1.76 }),
+    dia({ d: "T2", c: "DRE.04.03.07.01", h: "TARIFA DESCONTADA REF VENDA 1762", deb: 1.74 }),
+  ];
+  const casosCob = diagnosticarSemContrapartida();
+  const dfcCob = buildDfcDirect().find((item) => item.codigo_gerencial === "DFC.OP.CAIXA_LIQUIDO");
+  state.journal = journalOriginal;
+  check("Cobrança de duas vendas num só lote (Banco x 2 Caixa + tarifas) fecha e a DFC conta só as tarifas (−3,50)", casosCob.length === 0 && near(dfcCob?.saldo, -3.5), { sobra: casosCob.length, saldo: dfcCob?.saldo });
 }
 const primeiraConta = buildDfcDirect().find((item) => item.codigo_gerencial === "DFC.OP.CLIENTES")?.contas?.[0];
 const vinculo = { codigo_gerencial: primeiraConta?.codigo, destino: "DFC.OP.OUTROS" };

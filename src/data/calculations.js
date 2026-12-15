@@ -939,6 +939,27 @@ function findCashPieces(cashEntry, groupIndex, dayIndex) {
   const transferByDay = sameDayAll.some((entry) => isCashEntry(entry) && Math.round(entryValue(entry) * 100) === target);
   if (transferByDay) return null;
 
+  // LOTE COM PERNAS DE CAIXA DE HISTÓRICOS DIFERENTES: ex. D Banco 8.996,50 ("RECEBIMENTO
+  // DE COBRANÇA…") contra C Caixa 4.500 + C Caixa 4.500 (um histórico por venda) e
+  // tarifas à parte; ou D Caixa 199.830,53 contra C Banco 23.273,77 + C Descontos
+  // 176.556,76. Nenhum passo acima casa porque o histórico das pernas de caixa não
+  // é o mesmo. Aqui procura, entre TODAS as outras linhas do dia (caixa e não-caixa),
+  // o menor conjunto que fecha este lançamento em centavos. Se há pernas de caixa no
+  // conjunto, o que mexeu no caixa é só a diferença entre elas: a primeira perna de
+  // caixa do conjunto (na ordem do razão) leva as contas que não são caixa; as
+  // demais são transferência e ficam de fora.
+  if (sameDayAll.length) {
+    const combinacao = findClosingCombination(cashEntry, sameDayAll);
+    if (combinacao.length && combinacao.some(isCashEntry)) {
+      const doDia = dayIndex.get(dfcDayKey(cashEntry)) || [];
+      const pernasDoConjunto = [cashEntry, ...combinacao].filter(isCashEntry);
+      const primeira = pernasDoConjunto.reduce((a, b) => (doDia.indexOf(b) < doDia.indexOf(a) ? b : a));
+      if (primeira !== cashEntry) return null;
+      const naoCaixa = combinacao.filter((e) => !isCashEntry(e));
+      return naoCaixa.length ? closeCashPieces(cashEntry, naoCaixa) : null;
+    }
+  }
+
   // Não achou como fechar de jeito nenhum e não é transferência. Se existe
   // ao menos uma conta do MESMO histórico do caixa, usa ela do jeito que é
   // (valor dela mesma, não uma fração) e deixa o restante visível em "Sem
