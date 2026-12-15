@@ -391,6 +391,24 @@ setCompanyState();
   const { isImplantacaoSaldo } = await src("data/calculations.js");
   check("Implantação de saldo é reconhecida (com ou sem acento)", isImplantacaoSaldo({ historico: "IMPLANTAÇÃO DE SALDO" }) && isImplantacaoSaldo({ historico: "implantacao de saldo - banco" }) && !isImplantacaoSaldo({ historico: "RECEBIMENTO VENDA" }), null);
   check("Diagnóstico sem contrapartida bate com a linha da DFC", near(semCp.reduce((t, c) => t + c.sobra, 0), somaSem), { semCp: semCp.length, somaSem });
+  // Composto com duas contas de caixa: C Caixa 5.000 / D Banco 4.174,71 / D Descontos 825,29 (outro histórico)
+  const journalOriginal = state.journal;
+  const caixa = (hist, deb, cred, conta) => ({ data: PERIOD.start, historico: hist, classificacao: "X." + conta, codigo_gerencial: conta === "CX" ? "01.01.01.01" : "01.01.01.02", descricao_conta: conta, debito: deb, credito: cred });
+  const lote = () => [
+    caixa("RECEBIMENTO VENDA 1959", 0, 5000, "CX"),
+    caixa("RECEBIMENTO VENDA 1959", 4174.71, 0, "BC"),
+    { data: PERIOD.start, historico: "TARIFA DESCONTADA REF VENDA 1959", classificacao: "X.DC", codigo_gerencial: "DRE.04.03.07.01", descricao_conta: "DESCONTOS CONCEDIDOS", debito: 825.29, credito: 0 },
+  ];
+  state.journal = lote();
+  const casoUm = diagnosticarSemContrapartida();
+  const dfcUm = buildDfcDirect().find((item) => item.codigo_gerencial === "DFC.OP.CAIXA_LIQUIDO");
+  state.journal = [...lote(), ...lote(), ...lote()];
+  const casosTres = diagnosticarSemContrapartida();
+  const dfcTres = buildDfcDirect().find((item) => item.codigo_gerencial === "DFC.OP.CAIXA_LIQUIDO");
+  state.journal = journalOriginal;
+  check("Composto Caixa/Banco + despesa do dia não vira 'sem contrapartida'", casoUm.length === 0, casoUm);
+  check("...e a DFC conta só a diferença (−825,29)", near(dfcUm?.saldo, -825.29), dfcUm?.saldo);
+  check("Três lotes iguais no mesmo dia: nenhum sobra e a DFC soma −2.475,87", casosTres.length === 0 && near(dfcTres?.saldo, -2475.87), { sobra: casosTres.length, saldo: dfcTres?.saldo });
 }
 const primeiraConta = buildDfcDirect().find((item) => item.codigo_gerencial === "DFC.OP.CLIENTES")?.contas?.[0];
 const vinculo = { codigo_gerencial: primeiraConta?.codigo, destino: "DFC.OP.OUTROS" };
