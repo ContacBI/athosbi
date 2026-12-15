@@ -48,6 +48,8 @@ function normalizeText(value) {
 // tela. Só entra por esse caminho aqui; contas de verdade continuam usando
 // entriesForAccount (diário completo da conta, não só o pedaço batido na DFC).
 const SEM_CONTRAPARTIDA_CODE = "sem-contrapartida";
+const IMPLANTACAO_CODE = "implantacao-de-saldo";
+const ehBalde = (codigo) => codigo === SEM_CONTRAPARTIDA_CODE || codigo === IMPLANTACAO_CODE;
 
 export default function LedgerModal({ row, onClose }) {
   const state = useAppState();
@@ -64,7 +66,7 @@ export default function LedgerModal({ row, onClose }) {
   const creditoPositivo = natureza === "resultado" || natureza === "passivo" || natureza === "pl";
   const corDebito = creditoPositivo ? "text-danger-600" : "text-success-600";
   const corCredito = creditoPositivo ? "text-success-600" : "text-danger-600";
-  const rawEntries = row.classificacao === SEM_CONTRAPARTIDA_CODE && Array.isArray(row.dfcEntries)
+  const rawEntries = ehBalde(row.classificacao) && Array.isArray(row.dfcEntries)
     ? row.dfcEntries
     : entriesForAccount(row.classificacao);
   const showCompany = rawEntries.some((entry) => entry.companyName) && new Set(rawEntries.map((entry) => entry.companyName)).size > 1;
@@ -127,7 +129,7 @@ export default function LedgerModal({ row, onClose }) {
     destaqueRef.current?.scrollIntoView({ block: "center" });
   }, []);
   const label = row.nome_conta || row.categoria_gerencial;
-  const isSemContrapartida = row.classificacao === SEM_CONTRAPARTIDA_CODE;
+  const isSemContrapartida = ehBalde(row.classificacao);
   // Linha somada entre empresas (ver mergeGroupRowsByName em calculations.js)
   // carrega um array de códigos em vez de um só — mostra quantas empresas
   // foram somadas nessa conta em vez do código cru de cada uma.
@@ -209,7 +211,11 @@ export default function LedgerModal({ row, onClose }) {
 
         {isSemContrapartida && (
           <div className="border-b border-line bg-warning-500/10 px-6 py-2.5 text-[12px] text-ink-700">
-            Cada linha abaixo é só a <strong>parte que sobrou</strong> de um lançamento de caixa composto — não achamos, no mesmo dia, nenhuma outra conta cuja soma fechasse o valor todo.
+            {row.classificacao === IMPLANTACAO_CODE ? (
+              <>Saldo implantado na Domínio (<strong>IMPLANTAÇÃO DE SALDO</strong>): abre o saldo da empresa e entra na DFC para ela fechar com a variação das disponibilidades.</>
+            ) : (
+              <>Cada linha abaixo é só a <strong>parte que sobrou</strong> de um lançamento de caixa composto — não achamos, no mesmo dia, nenhuma outra conta cuja soma fechasse o valor todo.</>
+            )}
           </div>
         )}
         <div className="grid grid-cols-2 gap-3 border-b border-line bg-surface-page px-6 py-4">
