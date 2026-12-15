@@ -447,6 +447,7 @@ function TipoConta({ nome }) {
 // prova do caixa: saldo inicial → movimento → saldo final (contabilidade) e o resultado líquido do relatório contra o movimento
 function Prova({ p }) {
   const [aberto, setAberto] = useState(false);
+  const [verNota, setVerNota] = useState(false); // explicação da diferença: começa recolhida (Izaias, 15/12/2026)
   const ok = Math.abs(p.diferenca || 0) < 0.01;
   const Passo = ({ rot, v, destaque }) => (
     <div className={`min-w-0 flex-1 rounded-xl px-4 py-3 ${destaque ? "bg-sky-500/10 ring-1 ring-sky-500/25" : "bg-surface-muted/70"}`}>
@@ -526,7 +527,14 @@ function Prova({ p }) {
             <span>{ok ? "Relatório = contabilidade" : "Diferença"}</span>
             <span className="tabular-nums">{ok ? money(0) : money(p.diferenca)}</span>
           </div>
-          {!ok && p.nota && <p className="mt-2 text-[11.5px] leading-5 text-ink-400">{p.nota}</p>}
+          {!ok && p.nota && (
+            <>
+              <button type="button" aria-expanded={verNota} onClick={() => setVerNota((a) => !a)} className="mt-2 flex items-center gap-1 self-start text-[12px] font-medium text-accent-700 hover:underline">
+                <ChevronRight size={13} className={`transition-transform ${verNota ? "rotate-90" : ""}`} /> {verNota ? "esconder" : "ver"} explicação da diferença
+              </button>
+              {verNota && <p className="mt-2 whitespace-pre-line text-[12px] leading-5 text-ink-600">{p.nota}</p>}
+            </>
+          )}
         </div>
       </div>
     </div>
@@ -554,7 +562,7 @@ export function Demonstrativo({ dados, regime, dfc }) {
         <Cartao rotulo="Resultado líquido" valor={c.liquido} cor={LARANJA} icone={Landmark} negativo={c.liquido < 0} destaque sub="depois de empréstimos e distribuição" />
         <Cartao rotulo="Conferência" texto={`${dec(Math.min(conferido, conferido > 99.995 ? 100 : 99.9))}%`} corTexto={conferido > 99.995 ? "text-emerald-600" : "text-amber-600"} cor={AZUL} icone={BadgeCheck} sub="do relatório achado na contabilidade" />
       </div>
-      {d.prova && <Prova p={d.prova} />}
+      {d.prova && <Prova key={`${d.mes}|${d.prova.dFim}|${d.prova.liquidoRelatorio}`} p={d.prova} />}
       {dfc ? <Dfc lockedMode="direct" /> : <Tabela d={d} regime={regime} />}
     </div>
   );
