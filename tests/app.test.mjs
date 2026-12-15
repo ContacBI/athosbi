@@ -430,6 +430,22 @@ setCompanyState();
   const dfcDesc = buildDfcDirect().find((item) => item.codigo_gerencial === "DFC.OP.CAIXA_LIQUIDO");
   state.journal = journalOriginal;
   check("Lote com pernas de caixa de históricos diferentes (desconto de títulos) não vira 'sem contrapartida'", casosDesc.length === 0 && near(dfcDesc?.saldo, 176556.76), { sobra: casosDesc.length, saldo: dfcDesc?.saldo });
+  // Lote da Domínio: C Banco 10.633,51 (SISPAG SALARIOS) contra 11 débitos de pessoas, cada um com histórico próprio
+  // (mais de 8 lançamentos, nenhuma combinação por valor é segura). Com lote_dominio a ligação é exata.
+  const valoresLote = [651.5, 940.67, 1062.5, 1162.5, 984.17, 1062.5, 872.17, 1062.5, 1023.33, 749.17, 1062.5];
+  const dif = valoresLote.reduce((a, b) => a + Math.round(b * 100), 0) / 100;
+  const lt = (extra) => ({ data: PERIOD.start, classificacao: "X." + extra.d, codigo_gerencial: extra.c, descricao_conta: extra.d, historico: extra.h, debito: extra.deb || 0, credito: extra.cred || 0, lote_dominio: extra.lote });
+  state.journal = [
+    lt({ d: "BI", c: "01.01.01.02", h: "SISPAG SALARIOS", cred: dif, lote: "10001" }),
+    ...valoresLote.map((v, n) => lt({ d: "P" + n, c: "DRE.04.03.07.01", h: "PAGAMENTO PESSOA " + n, deb: v, lote: "10001" })),
+    // outro lote do mesmo dia, sem relação (não pode ser puxado)
+    lt({ d: "FO", c: "DRE.04.03.07.01", h: "PAGAMENTO FORNECEDOR", deb: 500, lote: "10002" }),
+    lt({ d: "BI", c: "01.01.01.02", h: "PIX FORNECEDOR", cred: 500, lote: "10002" }),
+  ];
+  const casosLote = diagnosticarSemContrapartida();
+  const dfcLote = buildDfcDirect().find((item) => item.codigo_gerencial === "DFC.OP.CAIXA_LIQUIDO");
+  state.journal = journalOriginal;
+  check("Lote da Domínio liga um crédito no banco a 11 débitos de históricos diferentes (DFC −" + (dif + 500).toFixed(2) + ")", casosLote.length === 0 && near(dfcLote?.saldo, -(dif + 500)), { sobra: casosLote.length, saldo: dfcLote?.saldo });
   // Cobrança com 2 vendas: D Banco 8.996,50 / C Caixa 4.500 (venda A) + C Caixa 4.500 (venda B) + tarifas 1,76 e 1,74
   const dia = (extra) => ({ data: PERIOD.start, classificacao: "X." + extra.d, codigo_gerencial: extra.c, descricao_conta: extra.d, historico: extra.h, debito: extra.deb || 0, credito: extra.cred || 0 });
   state.journal = [

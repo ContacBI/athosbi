@@ -853,6 +853,24 @@ function findCashPieces(cashEntry, groupIndex, dayIndex) {
   const sameHistorico = sameHistoricoAll.filter((entry) => !isCashEntry(entry));
   const sameDay = sameDayAll.filter((entry) => !isCashEntry(entry));
 
+  // LOTE DA DOMÍNIO (codi_lote): quando a linha traz o número do lote, as pernas do
+  // lançamento composto estão juntas por definição (um lote fecha débito = crédito),
+  // sem adivinhar por histórico ou valor. O que mexeu no caixa é a soma das pernas de
+  // caixa do lote; as outras pernas explicam isso. A primeira perna de caixa leva as
+  // contrapartidas e as demais ficam de fora (já estão no líquido). Líquido zero = só
+  // transferência entre disponibilidades. Linha sem lote segue as regras abaixo.
+  if (cashEntry.lote_dominio) {
+    const doLote = (dayIndex.get(dfcDayKey(cashEntry)) || []).filter((entry) => entry.lote_dominio === cashEntry.lote_dominio);
+    const pernasCaixa = doLote.filter(isCashEntry);
+    const pernasOutras = doLote.filter((entry) => !isCashEntry(entry));
+    if (pernasOutras.length) {
+      const liquidoLote = pernasCaixa.reduce((soma, entry) => soma + Math.round(entryValue(entry) * 100), 0);
+      if (liquidoLote === 0 || pernasCaixa[0] !== cashEntry) return null;
+      return closeCashPieces(cashEntry, pernasOutras);
+    }
+    if (pernasCaixa.length > 1) return null;
+  }
+
   const exactSingle = sameHistorico.find((entry) => Math.round(entryValue(entry) * 100) === target);
   if (exactSingle) return closeCashPieces(cashEntry, [exactSingle]);
 
